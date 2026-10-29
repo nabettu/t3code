@@ -288,6 +288,19 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("recreates a branchless thread's worktree detached at the project checkout", () =>
+  Effect.gen(function* () {
+    const { workspaceRoot, worktreePath, git, restore, thread } = yield* fixture;
+    yield* restore.restore({ ...thread, branch: null });
+    assert.equal(yield* git(worktreePath, ["branch", "--show-current"]), "");
+    assert.equal(
+      yield* git(worktreePath, ["rev-parse", "HEAD"]),
+      yield* git(workspaceRoot, ["rev-parse", "HEAD"]),
+    );
+    assert.equal(yield* git(workspaceRoot, ["branch", "--list"]), "* main");
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("leaves a managed non-Git directory with user files intact", () =>
   Effect.gen(function* () {
     const { fs, path, worktreePath, restore, thread } = yield* fixture;
