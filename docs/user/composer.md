@@ -210,7 +210,7 @@ File links point to the file on the environment's machine, so moving or deleting
 
 ## Files outside the workspace
 
-Following an agent's file link to a file outside the workspace opens it read-only. External HTML files cannot load neighboring scripts, styles, or images.
+Following an agent's file link to a file outside the workspace opens it for reading and, on web and desktop, editing. Edits save over the file in place; T3 Code does not create new files outside the workspace, and it does not edit its own state or files inside a Git folder. External HTML files cannot load neighboring scripts, styles, or images.
 
 ## HTML and PDF files in the file viewer
 

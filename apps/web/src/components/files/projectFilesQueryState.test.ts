@@ -17,10 +17,13 @@ vi.mock("~/rpc/atomRegistry", async () => {
     }),
   };
 });
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+
 import {
   clearProjectFileQueryData,
   confirmProjectFileQueryData,
   getOptimisticProjectFileQueryData,
+  optimisticFileAtom,
   resolveProjectFileQueryData,
   setProjectFileQueryData,
 } from "./projectFilesQueryState";
@@ -41,6 +44,30 @@ describe("project files queries", () => {
     drainRegistryTasks();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps a host file editable while its edits are unsaved", () => {
+    vi.stubGlobal("window", {});
+    const optimisticFile = optimisticFileAtom(environmentId, "/repo", "convex.json");
+    const closePreview = appAtomRegistry.mount(optimisticFile);
+    appAtomRegistry.set(optimisticFile, {
+      saved: false,
+      data: {
+        relativePath: "convex.json",
+        contents: "{}",
+        byteLength: 2,
+        truncated: false,
+        writable: true,
+      },
+    });
+
+    setProjectFileQueryData(environmentId, "/repo", "convex.json", "{ }");
+
+    expect(getOptimisticProjectFileQueryData(environmentId, "/repo", "convex.json")).toMatchObject({
+      contents: "{ }",
+      writable: true,
+    });
+    closePreview();
   });
 
   it("keeps the latest optimistic draft when an older write finishes", () => {
