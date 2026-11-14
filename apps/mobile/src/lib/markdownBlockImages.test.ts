@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { parseMarkdown } from "react-native-enriched-markdown/src/web/parseMarkdown";
-import { collectBlocks } from "react-native-enriched-markdown/src/web/blockSlots";
+import { parseMarkdown } from "../../node_modules/react-native-enriched-markdown/src/web/parseMarkdown";
+import { collectBlocks } from "../../node_modules/react-native-enriched-markdown/src/web/blockSlots";
 
 import {
   markdownForNativeRendering,
@@ -88,6 +88,7 @@ describe("images written inside a line of text", () => {
     "- [x] ![a](a.png) ![b](b.png)",
     "> 1. [ ] ![a](a.png) ![b](b.png)",
     "&nbsp;![a](a.png) ![b](b.png)",
+    "- [x]\n  ![a](a.png) ![b](b.png)",
   ])("keep the rest of the Markdown as it was: %s", (markdown) => {
     const output = markdownWithBlockImages(markdown);
     expect(output).not.toBe(markdown);
@@ -105,6 +106,8 @@ describe("images written inside a line of text", () => {
       "$x\n![a](a.png)\ny$",
       "$ x ![a](a.png) y$",
       "$x ![a](a.png) y $",
+      "\\(x ![a](a.png) y\\)",
+      "\\[x ![a](a.png) y\\]",
       "![a](a.png)",
       "plain text",
     ])
@@ -116,8 +119,8 @@ describe("images written inside a line of text", () => {
   });
 
   it("apply to the chat's native rendering", () => {
-    expect(markdownForNativeRendering("A ![a](a.png)", ENRICHED_INLINE_FILE_LINK_REGEX)).toBe(
-      "A &#8203;\n\n![a](a.png)",
+    expect(markdownForNativeRendering("A ![a](a.png) B", ENRICHED_INLINE_FILE_LINK_REGEX)).toBe(
+      "A &#8203; B\n\n![a](a.png)",
     );
   });
 });
