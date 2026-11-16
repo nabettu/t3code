@@ -79,16 +79,9 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
-  bottom: [
-    "environment:wide",
-    "spacer",
-    "terminals",
-    "subagents",
-    "pullRequest",
-    "issues",
-    "agents",
-  ],
-  hidden: ["branch:wide"],
+  bottom: ["environment:wide", "spacer", "terminals", "subagents", "issues", "agents"],
+  // Local customization: pull requests are hidden until someone adds them back.
+  hidden: ["branch:wide", "pullRequest"],
 };
 
 const ITEM_IDS = new Set<string>(SIDEBAR_ROW_ITEMS.map((item) => item.id));
@@ -107,8 +100,8 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  bottom: ["environment:wide", "spacer", "agents"],
+  hidden: ["projectName", "branch:wide", "pullRequest", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };
 

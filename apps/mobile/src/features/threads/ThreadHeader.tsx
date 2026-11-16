@@ -34,11 +34,7 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
-import {
-  threadTerminalMenu,
-  useThreadGitMenuDefinition,
-  type ThreadGitControlsProps,
-} from "./ThreadGitControls";
+import { threadTerminalMenu, type ThreadGitControlsProps } from "./ThreadGitControls";
 
 export function ThreadHeader(props: {
   readonly thread?: EnvironmentThreadShell;
@@ -59,7 +55,6 @@ export function ThreadHeader(props: {
   const goBack = useWorkspaceBackNavigation();
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
-  const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -149,11 +144,10 @@ export function ThreadHeader(props: {
       },
     });
   }
-  const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
-  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
+  // Local customization: no Git (branch) menu in the chat header.
+  const menus = [props.activityMenu, terminalMenu].filter(
+    (menu): menu is AppBarMenu => menu != null,
+  );
 
   const bar = (
     <AppBar
