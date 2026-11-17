@@ -4,6 +4,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
+import { SidebarProgress, SidebarProgressRows } from "./SidebarProgress";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
@@ -128,7 +129,7 @@ import {
   ThreadSearchPullRequestNumber,
 } from "../ThreadStatusIndicators";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
-import { useThreadShell } from "../../state/entities";
+import { useThreadProgress, useThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -343,6 +344,7 @@ function SidebarThreadTooltip({
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(thread.environmentId);
   const gt = useGT();
   const m = useMessages();
+  const progress = useThreadProgress(scopeThreadRef(thread.environmentId, thread.id));
   return (
     <>
       <ThreadHoverCard
@@ -458,6 +460,7 @@ function SidebarThreadTooltip({
             </div>
           </div>
         ) : null}
+        {progress ? <SidebarProgressRows progress={progress} /> : null}
       </ThreadHoverCard>
     </>
   );
@@ -1574,6 +1577,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     )
   ) : null;
+  const progress = useThreadProgress(scopeThreadRef(thread.environmentId, thread.id));
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":
@@ -1737,7 +1741,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         },
   );
   const middleFolds = resolvedLines.middle === null;
-  const bottomFolds = resolvedLines.bottom === null;
+  // Local customization: the progress tree leads the bottom line, whatever the layout holds.
+  const bottomFolds = resolvedLines.bottom === null && progress === null;
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
@@ -1760,6 +1765,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
+      {progress ? <SidebarProgress progress={progress} /> : null}
       {renderLine("bottom", tokensFor("bottom"))}
     </div>
   );
@@ -1891,6 +1897,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {outline ? projectFavicon : null}
             {draftIndicator}
             {title}
+            {progress && !multiline ? (
+              <SidebarProgress progress={progress} className="text-secondary-label" />
+            ) : null}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">

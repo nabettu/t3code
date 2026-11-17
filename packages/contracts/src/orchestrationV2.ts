@@ -2650,9 +2650,13 @@ export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
 export type OrchestrationV2LatestVisibleMessageSummary =
   typeof OrchestrationV2LatestVisibleMessageSummary.Type;
 
-/** The latest todo list's steps, trimmed for list rows. */
+/** The latest todo list's counts, with its steps trimmed for list rows. */
 export const OrchestrationV2ShellTodoProgress = Schema.Struct({
   runId: Schema.NullOr(RunId),
+  completed: NonNegativeInt,
+  total: NonNegativeInt,
+  /** The running step, else the first pending one; null once every step is done. */
+  current: Schema.NullOr(Schema.String),
   steps: Schema.Array(
     Schema.Struct({
       text: Schema.String,
@@ -2661,6 +2665,97 @@ export const OrchestrationV2ShellTodoProgress = Schema.Struct({
   ),
 });
 export type OrchestrationV2ShellTodoProgress = typeof OrchestrationV2ShellTodoProgress.Type;
+
+/** The subagents of the latest run that started any, trimmed for list rows. */
+export const OrchestrationV2ShellChildWork = Schema.Struct({
+  runId: Schema.NullOr(RunId),
+  finished: NonNegativeInt,
+  total: NonNegativeInt,
+  children: Schema.Array(
+    Schema.Struct({
+      threadId: Schema.NullOr(ThreadId),
+      title: Schema.String,
+      finished: Schema.Boolean,
+    }),
+  ),
+});
+export type OrchestrationV2ShellChildWork = typeof OrchestrationV2ShellChildWork.Type;
+
+const SHELL_TODO_STEP_LIMIT = 20;
+const SHELL_TODO_TEXT_LIMIT = 160;
+
+/** The live todo list of the most recent run that has one. */
+export function latestOrchestrationV2TodoPlan(
+  plans: ReadonlyArray<OrchestrationV2PlanArtifact>,
+  runs: ReadonlyArray<{ readonly id: RunId; readonly ordinal: number }>,
+): OrchestrationV2PlanArtifact | undefined {
+  const ordinals = new Map(runs.map((run) => [run.id, run.ordinal]));
+  const ordinalOf = (plan: OrchestrationV2PlanArtifact) =>
+    plan.runId === null ? -1 : (ordinals.get(plan.runId) ?? -1);
+  let latest: OrchestrationV2PlanArtifact | undefined;
+  for (const plan of plans) {
+    if (plan.kind !== "todo_list" || plan.status === "superseded") continue;
+    if (latest === undefined || ordinalOf(plan) >= ordinalOf(latest)) latest = plan;
+  }
+  return latest;
+}
+
+export function orchestrationV2ShellTodoProgress(
+  plan: OrchestrationV2PlanArtifact | undefined,
+): OrchestrationV2ShellTodoProgress | null {
+  if (plan?.kind !== "todo_list" || plan.steps.length === 0) return null;
+  const current =
+    plan.steps.find((step) => step.status === "running") ??
+    plan.steps.find((step) => step.status === "pending");
+  return {
+    runId: plan.runId,
+    completed: plan.steps.filter((step) => step.status === "completed").length,
+    total: plan.steps.length,
+    current: current === undefined ? null : current.text.slice(0, SHELL_TODO_TEXT_LIMIT),
+    steps: plan.steps.slice(0, SHELL_TODO_STEP_LIMIT).map((step) => ({
+      text: step.text.slice(0, SHELL_TODO_TEXT_LIMIT),
+      status: step.status,
+    })),
+  };
+}
+
+const SHELL_CHILD_WORK_LIMIT = 20;
+const FINISHED_SUBAGENT_STATUSES = new Set(["completed", "failed", "cancelled", "interrupted"]);
+
+export function orchestrationV2ShellChildWork(
+  subagents: ReadonlyArray<{
+    readonly runId: RunId | null;
+    readonly status: string;
+    readonly title: string | null;
+    readonly prompt?: string | null;
+    readonly childThreadId: ThreadId | null;
+  }>,
+  runs: ReadonlyArray<{ readonly id: RunId; readonly ordinal: number; readonly status?: string }>,
+): OrchestrationV2ShellChildWork | null {
+  const rolledBack = new Set(runs.flatMap((run) => (run.status === "rolled_back" ? [run.id] : [])));
+  const kept = subagents.filter(
+    (subagent) => subagent.runId === null || !rolledBack.has(subagent.runId),
+  );
+  if (kept.length === 0) return null;
+  const ordinals = new Map(runs.map((run) => [run.id, run.ordinal]));
+  const ordinalOf = (runId: RunId | null) => (runId === null ? -1 : (ordinals.get(runId) ?? -1));
+  let runId = kept[0]!.runId;
+  for (const subagent of kept) {
+    if (ordinalOf(subagent.runId) >= ordinalOf(runId)) runId = subagent.runId;
+  }
+  const latest = kept.filter((subagent) => subagent.runId === runId);
+  const children = latest.map((subagent) => ({
+    threadId: subagent.childThreadId,
+    title: (subagent.title ?? subagent.prompt ?? "Subagent").slice(0, SHELL_TODO_TEXT_LIMIT),
+    finished: FINISHED_SUBAGENT_STATUSES.has(subagent.status),
+  }));
+  return {
+    runId,
+    finished: children.filter((child) => child.finished).length,
+    total: children.length,
+    children: children.slice(0, SHELL_CHILD_WORK_LIMIT),
+  };
+}
 
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
@@ -2716,6 +2811,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   hasActionableProposedPlan: Schema.Boolean,
   /** Absent from older servers. */
   todoProgress: Schema.optional(Schema.NullOr(OrchestrationV2ShellTodoProgress)),
+  childWork: Schema.optional(Schema.NullOr(OrchestrationV2ShellChildWork)),
   pendingBackgroundTasks: Schema.optional(Schema.Array(OrchestrationV2PendingBackgroundTask)).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -2812,6 +2908,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   hasActionableProposedPlan: Schema.optionalKey(
     OrchestrationV2ThreadShell.fields.hasActionableProposedPlan,
   ),
+  todoProgress: OrchestrationV2ThreadShell.fields.todoProgress,
+  childWork: OrchestrationV2ThreadShell.fields.childWork,
   pendingBackgroundTasks: Schema.optionalKey(Schema.Array(OrchestrationV2PendingBackgroundTask)),
   runningSubagentCount: OrchestrationV2ThreadShell.fields.runningSubagentCount,
   providerInstanceHistory: Schema.optionalKey(Schema.Array(ProviderInstanceId)),

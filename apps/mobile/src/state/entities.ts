@@ -236,6 +236,10 @@ export function useChildThreadInputs(ref: ScopedThreadRef) {
   return useAtomValue(environmentThreadShells.childThreadInputsAtom(ref));
 }
 
+export function useThreadProgress(ref: ScopedThreadRef) {
+  return useAtomValue(environmentThreadShells.threadProgressAtom(ref));
+}
+
 const EMPTY_SIDE_CHATS = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
 
 export function useSideChats(ref: ScopedThreadRef | null) {

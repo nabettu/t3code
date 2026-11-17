@@ -196,6 +196,7 @@ const ACTIVITY_SYMBOL: Record<ThreadFeedActivity["icon"], string> = {
   search: "magnifyingglass",
   stop: "stop.fill",
   hammer: "hammer",
+  list: "list.number",
   lock: "lock",
   message: "bubble.left",
   warning: "xmark",

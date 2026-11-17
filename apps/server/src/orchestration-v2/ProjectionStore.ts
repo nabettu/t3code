@@ -3,6 +3,9 @@ import {
   isIntermediateCheckpointBaseline,
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
+  latestOrchestrationV2TodoPlan,
+  orchestrationV2ShellChildWork,
+  orchestrationV2ShellTodoProgress,
   pendingGuestMessageCount,
   ProviderRequestKind,
 } from "@t3tools/contracts";
@@ -41,6 +44,7 @@ import type {
   OrchestrationV2PlanArtifact,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2PendingRuntimeRequestSummary,
+  OrchestrationV2ShellChildWork,
   OrchestrationV2ShellTodoProgress,
   PlanId,
   OrchestrationV2ConversationMessage,
@@ -1581,6 +1585,7 @@ type ShellThreadRow = {
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
   readonly latest_todo_plan_json: string | null;
+  readonly latest_subagents_json: string | null;
 };
 
 type ShellForkRow = {
@@ -1778,6 +1783,19 @@ const decodeRuntimeRequestPayload = Schema.decodeUnknownEffect(
 );
 const decodeMessagePayload = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2ConversationMessageJsonSchema),
+);
+const decodeShellSubagentsJson = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        runId: Schema.NullOr(RunId),
+        status: Schema.String,
+        title: Schema.NullOr(Schema.String),
+        prompt: Schema.NullOr(Schema.String),
+        childThreadId: Schema.NullOr(ThreadId),
+      }),
+    ),
+  ),
 );
 const decodePlanJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2PlanArtifactSchema),
@@ -2360,11 +2378,10 @@ export function threadShellFromProjection(
     hasActionableProposedPlan: projection.plans.some(
       (plan) => plan.kind === "proposed_plan" && plan.status === "active",
     ),
-    todoProgress: todoProgressForShell(
-      projection.plans.findLast(
-        (plan) => plan.kind === "todo_list" && plan.status !== "superseded",
-      ),
+    todoProgress: orchestrationV2ShellTodoProgress(
+      latestOrchestrationV2TodoPlan(projection.plans, projection.runs),
     ),
+    childWork: orchestrationV2ShellChildWork(projection.subagents, projection.runs),
     pendingBackgroundTasks: [...pendingBackgroundTasks],
     ...(runningSubagentCount > 0 || pendingBackgroundTasks.some((task) => task.kind === "subagent")
       ? { runningSubagentCount }
@@ -2402,22 +2419,6 @@ export function threadShellFromProjection(
     lastTitleRegeneration: projection.thread.lastTitleRegeneration ?? null,
     limitRecovery: projection.thread.limitRecovery ?? null,
     deletedAt: projection.thread.deletedAt,
-  };
-}
-
-const SHELL_TODO_STEP_LIMIT = 20;
-const SHELL_TODO_TEXT_LIMIT = 160;
-
-function todoProgressForShell(
-  plan: OrchestrationV2PlanArtifact | undefined,
-): OrchestrationV2ShellTodoProgress | null {
-  if (plan?.kind !== "todo_list" || plan.steps.length === 0) return null;
-  return {
-    runId: plan.runId,
-    steps: plan.steps.slice(0, SHELL_TODO_STEP_LIMIT).map((step) => ({
-      text: step.text.slice(0, SHELL_TODO_TEXT_LIMIT),
-      status: step.status,
-    })),
   };
 }
 
@@ -2572,6 +2573,7 @@ type ShellThreadState = {
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
   readonly hasActionableProposedPlan: boolean;
   readonly todoProgress: OrchestrationV2ShellTodoProgress | null;
+  readonly childWork: OrchestrationV2ShellChildWork | null;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly runningSubagentCount: number;
   readonly providerInstanceHistory: OrchestrationV2ThreadShell["providerInstanceHistory"];
@@ -2669,6 +2671,7 @@ function shellFromState(input: {
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
     todoProgress: input.state.todoProgress,
+    childWork: input.state.childWork,
     pendingBackgroundTasks: input.state.pendingBackgroundTasks,
     ...(input.state.runningSubagentCount > 0 ||
     (input.state.pendingBackgroundTasks?.some((task) => task.kind === "subagent") ?? false)
@@ -11249,7 +11252,27 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   AND plan.status <> 'superseded'
                 ORDER BY owner.ordinal DESC, plan.rowid DESC
                 LIMIT 1
-              ) AS latest_todo_plan_json
+              ) AS latest_todo_plan_json,
+              (
+                SELECT json_group_array(json_object(
+                  'runId', sub.run_id,
+                  'status', sub.status,
+                  'title', json_extract(sub.payload_json, '$.title'),
+                  'prompt', substr(json_extract(sub.payload_json, '$.prompt'), 1, 160),
+                  'childThreadId', sub.child_thread_id
+                ))
+                FROM (
+                  SELECT latest.run_id
+                  FROM orchestration_v2_projection_subagents latest
+                  LEFT JOIN orchestration_v2_projection_runs owner ON owner.run_id = latest.run_id
+                  WHERE latest.thread_id = t.thread_id
+                    AND (owner.status IS NULL OR owner.status <> 'rolled_back')
+                  ORDER BY owner.ordinal DESC, latest.rowid DESC
+                  LIMIT 1
+                ) newest
+                JOIN orchestration_v2_projection_subagents sub
+                  ON sub.thread_id = t.thread_id AND sub.run_id IS newest.run_id
+              ) AS latest_subagents_json
             FROM orchestration_v2_projection_threads t
             LEFT JOIN orchestration_v2_projection_runs active ON active.run_id = (
               SELECT r.run_id
@@ -12041,7 +12064,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           todoProgress:
             row.latest_todo_plan_json === null
               ? null
-              : todoProgressForShell(yield* decodePlanJson(row.latest_todo_plan_json)),
+              : orchestrationV2ShellTodoProgress(yield* decodePlanJson(row.latest_todo_plan_json)),
+          childWork:
+            row.latest_subagents_json === null
+              ? null
+              : orchestrationV2ShellChildWork(
+                  yield* decodeShellSubagentsJson(row.latest_subagents_json),
+                  [],
+                ),
           pendingBackgroundTasks,
           runningSubagentCount,
           providerInstanceHistory: providerInstanceHistoryForShell({

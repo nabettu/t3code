@@ -1,3 +1,4 @@
+import { summarizeTimeline } from "@t3tools/shared/timelineTasks";
 import appCss from "../index.css?inline";
 import {
   createMemoryHistory,
@@ -47,6 +48,7 @@ import {
   useProjects,
   useQuietThreadShells,
   useServerConfigs,
+  useThreadProgress,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { useEnvironmentIdentities } from "../state/environments";
@@ -1040,6 +1042,22 @@ describe("sidebar thread card layout", () => {
       heights: [40, 58, 58, 58, 58],
       environments: 2,
     },
+    {
+      // Local customization: a thread's progress keeps the bottom line, whatever the layout holds.
+      name: "progress on a bottom line that would fold",
+      layout: {
+        top: ["projectIcon", "projectName", "spacer", "time"],
+        middle: ["title"],
+        bottom: ["branch"],
+        hidden: ["terminals", "pullRequest", "issues", "agents", "environment"],
+      },
+      heights: [82, 82, 82, 82, 82],
+      progress: summarizeTimeline([
+        { id: "1", parent: null, title: "Read the code", status: "completed", weight: 1 },
+        { id: "2", parent: null, title: "Write the fix", status: "in_progress", weight: 1 },
+        { id: "3", parent: null, title: "Run the tests", status: "pending", weight: 1 },
+      ]),
+    },
   ])("$name: every card fits the height it reserves", async (row) => {
     const { layout, heights } = row;
     const environments = "environments" in row ? row.environments : 1;
@@ -1059,6 +1077,10 @@ describe("sidebar thread card layout", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    if ("progress" in row) {
+      vi.mocked(useThreadProgress).mockReturnValue(row.progress);
+      stack.defer(() => vi.mocked(useThreadProgress).mockRestore());
+    }
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1168,7 +1190,9 @@ describe("sidebar thread card layout", () => {
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
-    if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
+    // Local customization: pull requests show only where a layout places them.
+    const { hidden: _hidden, ...placed }: Record<string, ReadonlyArray<string>> = layout;
+    if (Object.values(placed).some((items) => items.includes("pullRequest"))) {
       await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
     }
     for (const [index, state] of states.entries()) {

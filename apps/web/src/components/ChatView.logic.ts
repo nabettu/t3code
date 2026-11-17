@@ -61,6 +61,9 @@ import {
   type ThreadLinkedPullRequest,
   type RunId,
   type WorktreeSetupSnapshot,
+  latestOrchestrationV2TodoPlan,
+  orchestrationV2ShellChildWork,
+  orchestrationV2ShellTodoProgress,
 } from "@t3tools/contracts";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
@@ -1685,6 +1688,10 @@ export function presentThreadShellFromProjection(
       hasActionableProposedPlan: projection.plans.some(
         (plan) => plan.kind === "proposed_plan" && plan.status === "active",
       ),
+      todoProgress: orchestrationV2ShellTodoProgress(
+        latestOrchestrationV2TodoPlan(projection.plans, projection.runs),
+      ),
+      childWork: orchestrationV2ShellChildWork(projection.subagents, projection.runs),
       providerInstanceHistory: [
         ...new Set(
           projection.providerThreads

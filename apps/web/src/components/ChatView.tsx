@@ -41,6 +41,7 @@ import { useThreadLifecycle } from "./chat/useThreadLifecycle";
 import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useComposerSend } from "./chat/useComposerSend";
+import { offeredNextActions } from "./chat/nextActions.logic";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
@@ -338,6 +339,7 @@ import {
   useQuietThreadShell,
   useReopenedRemoteTasks,
   useThreadCheckpointSummaries,
+  useThreadProgress,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
@@ -3593,6 +3595,13 @@ export default function ChatView(props: ChatViewProps) {
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback(onSend);
+  const nextActions =
+    offeredNextActions(
+      activeThread?.latestRun,
+      serverProjection?.runs ?? EMPTY_RUNS,
+      serverProjection?.messages ?? [],
+    )?.actions ?? null;
+  const timelineSummary = useThreadProgress(routeThreadRef);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4364,6 +4373,8 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
+                                nextActions={nextActions}
+                                timelineSummary={timelineSummary}
                                 readPromptHistory={readPromptHistoryStable}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
@@ -4629,6 +4640,7 @@ export default function ChatView(props: ChatViewProps) {
 
                 <ThreadDetailsPanel
                   anchor={threadPanelPopoverAnchorRef}
+                  timelineSummary={timelineSummary}
                   handle={threadPanelPopoverHandle}
                   forceNewWorktree={multipleModelSelections !== null}
                   environmentId={detailsEnvironmentId}

@@ -11,6 +11,7 @@ import {
   turnItemIsWorkspacePreparation,
 } from "../state/turnItemPresentation.ts";
 import { formatSubagentDisplayTitle, subagentGroupSummary } from "../state/subagentDisplay.ts";
+import { todoListLabel, todoStepLines } from "../todoProgress.ts";
 import {
   isLiveSubagentTurnItem,
   createSubagentWakeMatcher,
@@ -112,6 +113,7 @@ export interface ThreadFeedActivity {
   readonly icon:
     | "agent"
     | "alert"
+    | "list"
     | "browser"
     | "computer"
     | "code"
@@ -536,6 +538,7 @@ function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
     item.type === "thread_created" ||
     item.type === "system_notice" ||
     item.type === "proposed_plan" ||
+    item.type === "todo_list" ||
     item.type === "secret_request" ||
     item.type === "feedback_request" ||
     item.type === "handoff_request" ||
@@ -652,8 +655,9 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
         : "alert";
     case "checkpoint":
     case "proposed_plan":
-    case "todo_list":
       return "check";
+    case "todo_list":
+      return "list";
     case "compaction":
     case "handoff":
     case "fork":
@@ -770,7 +774,7 @@ function itemSummary(
     case "proposed_plan":
       return resolve(msg("Proposed plan"));
     case "todo_list":
-      return resolve(msg("Plan updated"));
+      return todoListLabel(item.steps);
     case "user_message":
       return resolve(msg("User message"));
     case "assistant_message":
@@ -837,9 +841,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
     case "proposed_plan":
       return item.markdown || null;
     case "todo_list":
-      return resolve(
-        msg`${{ completed: item.steps.filter((step) => step.status === "completed").length }}/${{ total: item.steps.length }} completed`,
-      );
+      return null;
     case "user_message":
     case "assistant_message":
       return item.text || null;
@@ -1136,11 +1138,13 @@ function toFeedActivity(
   const getFullDetail = memoizeValue(() =>
     item.type === "proposed_plan"
       ? item.markdown
-      : readPaths
-        ? readPaths.join("\n") || null
-        : item.type === "notification"
-          ? item.detail?.trim() || null
-          : formatItemFullDetail(row, item, resolve),
+      : item.type === "todo_list"
+        ? todoStepLines(item.steps) || null
+        : readPaths
+          ? readPaths.join("\n") || null
+          : item.type === "notification"
+            ? item.detail?.trim() || null
+            : formatItemFullDetail(row, item, resolve),
   );
   const getCopyText = memoizeValue(() => {
     if (item.type === "proposed_plan") return `${item.markdown.trimEnd()}\n`;
@@ -3280,7 +3284,7 @@ export function buildThreadFeed(
     const row: ThreadHistoryRow = visibleTurnItems[index]!;
     const item = row.item;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork && !row.workAnchorId) continue;
-    if (item.type === "todo_list" || item.type === "checkpoint") continue;
+    if (item.type === "checkpoint") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&

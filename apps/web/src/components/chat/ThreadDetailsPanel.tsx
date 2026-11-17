@@ -25,6 +25,8 @@ import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
+import { ThreadTimelineSection } from "./TimelineTasks";
+import type { TimelineSummary } from "@t3tools/shared/timelineTasks";
 import {
   ThreadDetailsContext,
   ThreadDetailsUsage,
@@ -99,6 +101,7 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  timelineSummary: TimelineSummary | null;
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
@@ -312,7 +315,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               />
             ) : null,
           tasks:
-            visible.tasks && props.taskList ? (
+            // The progress tree already holds the task list.
+            density === "full" && visible.tasks && props.timelineSummary !== null ? (
+              <ThreadTimelineSection summary={props.timelineSummary} />
+            ) : visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
             ) : null,
           usage: visible.usage ? (

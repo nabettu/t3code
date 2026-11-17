@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { sameData } from "./sameData.ts";
 
+import { sameThreadProgress, threadProgress, type ThreadProgress } from "../threadProgress.ts";
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
 import {
   delegatedChildIsWorking,
@@ -837,6 +838,19 @@ export function createEnvironmentThreadShellAtoms(input: {
     }).pipe(Atom.withLabel(`environment-child-thread-inputs:${key}`));
   });
 
+  // A thread's progress tree; streaming updates that leave it unchanged keep the old value.
+  const threadProgressAtomFamily = Atom.family((key: string) => {
+    const ref = parseThreadKey(key);
+    let previous: ThreadProgress | null = null;
+    return Atom.make((get) => {
+      const index = get(environmentThreadIndexAtom(ref.environmentId));
+      const next = threadProgress(index.get(ref.threadId) ?? null, index);
+      if (sameThreadProgress(previous, next)) return previous;
+      previous = next;
+      return next;
+    }).pipe(Atom.withLabel(`environment-thread-progress:${key}`));
+  });
+
   // A parent's side chats. Rows read only ids, titles and whether one needs the user, so
   // streaming updates keep the old array.
   const sideChatsAtomFamily = Atom.family((key: string) => {
@@ -1204,5 +1218,6 @@ export function createEnvironmentThreadShellAtoms(input: {
     descendantSubagentsAtom: (ref: ScopedThreadRef) =>
       descendantSubagentsAtomFamily(threadKey(ref)),
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),
+    threadProgressAtom: (ref: ScopedThreadRef) => threadProgressAtomFamily(threadKey(ref)),
   };
 }

@@ -291,7 +291,11 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, BuildingIcon, ListTreeIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import type { NextAction } from "@t3tools/client-runtime/next-actions";
+import { ComposerNextActions } from "./ComposerNextActions";
+import { TimelineBannerTitle } from "./TimelineTasks";
+import type { TimelineSummary } from "@t3tools/shared/timelineTasks";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation } from "../../lib/assistantCitationNavigation";
@@ -478,6 +482,10 @@ export interface ChatComposerProps {
   activeThreadId: ThreadId | null;
   activeThread: Thread | undefined;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
+  /** Suggested follow-ups from the latest completed run's reply. */
+  nextActions: ReadonlyArray<NextAction> | null;
+  /** The thread's progress: its task tree, todo list and subagents. */
+  timelineSummary: TimelineSummary | null;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
@@ -706,6 +714,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadId,
     activeThread,
     activeThreadRuns,
+    nextActions,
+    timelineSummary,
     readPromptHistory,
     forceExpandedOnMobile,
     projectSelectionRequired,
@@ -3297,12 +3307,66 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         },
       ]
     : [];
+  // Shown only on an empty composer, so sending one never replaces what the user typed.
+  const offeredNextActions =
+    nextActions !== null &&
+    phase !== "running" &&
+    phase !== "connecting" &&
+    !isSendBusy &&
+    !showResumeAction &&
+    !composerDraftHasUserContent(composerDraft) &&
+    !isComposerApprovalState &&
+    !activePendingProgress &&
+    !projectSelectionRequired &&
+    !showProviderUnavailable
+      ? nextActions
+      : null;
+  const sendNextAction = (nextPrompt: string) => {
+    editPromptFromTraits(() => nextPrompt);
+    submitComposer();
+  };
+  const nextActionBannerItems: readonly ComposerBannerStackItem[] = offeredNextActions
+    ? [
+        {
+          id: "next-actions",
+          variant: "default",
+          icon: <ArrowRightIcon />,
+          title: "Next",
+          actions: (
+            <ComposerNextActions
+              actions={offeredNextActions}
+              onSend={sendNextAction}
+              onEdit={(nextPrompt) => editPromptFromTraits(() => nextPrompt)}
+            />
+          ),
+        },
+      ]
+    : [];
+  // A finished tree stays in the thread details card; the composer shows only work still open.
+  const timelineBannerItems: readonly ComposerBannerStackItem[] =
+    timelineSummary !== null && timelineSummary.status !== "completed"
+      ? [
+          {
+            id: "timeline-tasks",
+            variant: "default",
+            icon: <ListTreeIcon />,
+            title: <TimelineBannerTitle summary={timelineSummary} />,
+          },
+        ]
+      : [];
   const bannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
-      ? [...props.bannerItems, ...replyBannerItems]
+      ? [
+          ...props.bannerItems,
+          ...replyBannerItems,
+          ...timelineBannerItems,
+          ...nextActionBannerItems,
+        ]
       : [
           ...props.bannerItems,
           ...replyBannerItems,
+          ...timelineBannerItems,
+          ...nextActionBannerItems,
           {
             id: "managed-runtime-mode",
             variant: "warning",

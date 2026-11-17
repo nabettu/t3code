@@ -19,9 +19,11 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";
+import type { NextAction } from "@t3tools/client-runtime/next-actions";
 import {
   useChildThreadInputs,
   useEnvironmentServerConfig,
+  useThreadProgress,
   useThreadReportedModelSelection,
 } from "../../state/entities";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
@@ -242,6 +244,9 @@ import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
+import { ThreadNextActions } from "./ThreadNextActions";
+import { ThreadProgressBanner } from "./ThreadProgressBanner";
+import { resolveOfferedNextActions } from "./nextActionOffer";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
@@ -569,6 +574,10 @@ function ThreadDetailBody(
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
   });
+  const threadProgress = useThreadProgress({
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+  });
   const composerError = useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null;
   const preferences = useAtomValue(mobilePreferencesAtom);
   const toolCallVisibility = AsyncResult.isSuccess(preferences)
@@ -578,6 +587,9 @@ function ThreadDetailBody(
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
+  const composerNextActionRef = useRef<
+    ((prompt: string, intent: "send" | "edit") => Promise<void>) | null
+  >(null);
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
@@ -1560,6 +1572,21 @@ function ThreadDetailBody(
     });
   };
 
+  const nextActions =
+    props.draftMode || isProviderSubagent || !props.canOperateThread || props.queuedRunEdit !== null
+      ? []
+      : resolveOfferedNextActions({
+          feed: selectedThreadFeed,
+          latestRun: props.activityRun,
+          busy: props.activeThreadBusy,
+          hasPendingRequest:
+            props.activePendingApprovals.length > 0 || props.activePendingUserInput !== null,
+        });
+
+  const handleNextAction = (action: NextAction, intent: "send" | "edit") => {
+    void composerNextActionRef.current?.(action.prompt, intent);
+  };
+
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
@@ -2007,6 +2034,12 @@ function ThreadDetailBody(
                         />
                       </Animated.View>
                     ) : null}
+                    <ThreadProgressBanner key={selectedThreadKey} progress={threadProgress} />
+                    <ThreadNextActions
+                      actions={nextActions}
+                      onSend={(action) => handleNextAction(action, "send")}
+                      onEdit={(action) => handleNextAction(action, "edit")}
+                    />
                     <ReadAloudBar
                       environmentId={props.environmentId}
                       threadId={props.selectedThread.id}
@@ -2131,6 +2164,7 @@ function ThreadDetailBody(
                             ? null
                             : (props.promptSuggestion ?? null)
                         }
+                        nextActionRef={composerNextActionRef}
                         placeholder={
                           props.activePendingApproval
                             ? props.activePendingApproval.supportsFeedback

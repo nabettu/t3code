@@ -211,6 +211,10 @@
       "types": "./src/todoProgress.ts",
       "default": "./src/todoProgress.ts"
     },
+    "./thread-progress": {
+      "types": "./src/threadProgress.ts",
+      "default": "./src/threadProgress.ts"
+    },
     "./next-actions": {
       "types": "./src/nextActions.ts",
       "default": "./src/nextActions.ts"

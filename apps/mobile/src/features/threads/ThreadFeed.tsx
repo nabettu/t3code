@@ -71,6 +71,7 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
+import { splitNextActions } from "@t3tools/client-runtime/next-actions";
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,

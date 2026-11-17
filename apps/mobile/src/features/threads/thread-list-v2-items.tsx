@@ -18,6 +18,7 @@ import {
 import { RowPressable } from "../../components/ui/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { useThreadProgress } from "../../state/entities";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
 import { staleThreadRowEnvironmentIdsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -43,6 +44,8 @@ import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { progressPercentLabel } from "@t3tools/client-runtime/thread-progress";
+import { ProgressBar } from "./ThreadProgressBanner";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
@@ -1483,6 +1486,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : rowAppearance.swipeContainerStyle;
 
   const rawStatus = resolveThreadListV2Status(thread);
+  const progress = useThreadProgress({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+  });
   const status = resolveThreadListV2RowStatus(thread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
@@ -1548,10 +1555,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     },
     m,
   );
-  const rowAccessibilityLabel =
-    hostPressure === null
-      ? baseAccessibilityLabel
-      : `${baseAccessibilityLabel}, ${hostPressure.title}`;
+  const rowAccessibilityLabel = [
+    baseAccessibilityLabel,
+    progress && variant === "card" ? `${progressPercentLabel(progress)} done` : null,
+    hostPressure?.title ?? null,
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
@@ -2327,13 +2337,40 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       }
       status={statusNode}
       belowTitle={
-        props.searchMatch ? (
-          <ThreadSearchMatchExcerpt
-            sidebar={sidebarPane}
-            match={props.searchMatch}
-            query={props.searchQuery ?? ""}
-            selected={selected}
-          />
+        props.searchMatch || progress ? (
+          <>
+            {props.searchMatch ? (
+              <ThreadSearchMatchExcerpt
+                sidebar={sidebarPane}
+                match={props.searchMatch}
+                query={props.searchQuery ?? ""}
+                selected={selected}
+              />
+            ) : null}
+            {progress ? (
+              <View className="flex-row items-center gap-2">
+                <SymbolView
+                  name="list.bullet.indent"
+                  size={12}
+                  tintColorClassName={
+                    selected
+                      ? selectedThreadRowColors.iconTintClassName
+                      : rowAppearance.mutedIconTintClassName
+                  }
+                  type="monochrome"
+                />
+                <Text className={cn("font-mono text-xs tabular-nums", rowItemContent.tone.text)}>
+                  {progressPercentLabel(progress)}
+                </Text>
+                <ProgressBar shares={progress.shares} className="w-10" />
+                {progress.blocked.length > 0 ? (
+                  <Text className="text-xs text-danger-foreground">
+                    {progress.blocked.length} blocked
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </>
         ) : null
       }
     />

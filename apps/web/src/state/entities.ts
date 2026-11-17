@@ -187,6 +187,10 @@ export function useChildThreadInputs(ref: ScopedThreadRef | null) {
   );
 }
 
+export function useThreadProgress(ref: ScopedThreadRef) {
+  return useAtomValue(environmentThreadShells.threadProgressAtom(ref));
+}
+
 export function useThreadProjection(ref: ScopedThreadRef | null): EnvironmentThread | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_PROJECTION_ATOM : environmentThreadDetails.threadAtom(ref),

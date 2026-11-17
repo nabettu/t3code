@@ -443,5 +443,10 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
 
+  if (toMigrationInclusive === undefined) {
+    // Drops the index an earlier local build added for the removed claude-timeline tree.
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DROP INDEX IF EXISTS custom_turn_items_timeline_tasks_idx`;
+  }
   return executedMigrations;
 });
