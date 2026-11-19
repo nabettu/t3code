@@ -103,6 +103,19 @@ export const makeRestoreMissingWorktree = Effect.fn("makeRestoreMissingWorktree"
     Effect.orElseSucceed(() => undefined),
   );
 
+  // Worktrees made outside T3 (`git worktree add ../<repo>-<name>`) sit next to the checkout.
+  const isCheckoutSibling = (worktreePath: string, workspaceRoot: string) => {
+    const root = path.resolve(workspaceRoot);
+    const name = path.basename(worktreePath);
+    return (
+      path.isAbsolute(worktreePath) &&
+      path.resolve(worktreePath) === worktreePath &&
+      path.dirname(worktreePath) === path.dirname(root) &&
+      name.startsWith(`${path.basename(root)}-`) &&
+      name.length > path.basename(root).length + 1
+    );
+  };
+
   // Only folders holding nothing but leftovers are cleared, never user files.
   const isLeftoverFolder = (worktreePath: string) =>
     fileSystem.exists(path.join(worktreePath, ".git")).pipe(
@@ -278,7 +291,13 @@ export const makeRestoreMissingWorktree = Effect.fn("makeRestoreMissingWorktree"
   return Effect.fn("restoreMissingWorktree")(function* (thread: WorktreeThread) {
     const { worktreePath, branch } = thread;
     if (worktreePath === null) return;
-    const managed = yield* isManagedWorktreePath(worktreePath);
+    const project = yield* projects.getById(thread.projectId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    const managed =
+      (yield* isManagedWorktreePath(worktreePath)) ||
+      (project !== undefined && isCheckoutSibling(worktreePath, project.workspaceRoot));
     if (branch === null && !managed) return yield* recreateScratchFolder(thread, worktreePath);
     // A task folder can miss one repository's worktree while the thread's own folder is there.
     const taskFolder = yield* taskFolders.find(worktreePath).pipe(Effect.orElseSucceed(() => null));
@@ -346,12 +365,7 @@ export const makeRestoreMissingWorktree = Effect.fn("makeRestoreMissingWorktree"
     const exists = yield* fileSystem.exists(worktreePath).pipe(Effect.orElseSucceed(() => true));
     const leftover = exists && (yield* isLeftoverFolder(worktreePath));
     const pending = exists && !leftover && (yield* findPendingSubmodules(worktreePath)) !== null;
-    if ((exists && !leftover && !pending) || !managed) return;
-    const project = yield* projects.getById(thread.projectId).pipe(
-      Effect.map(Option.getOrUndefined),
-      Effect.orElseSucceed(() => undefined),
-    );
-    if (project === undefined) return;
+    if ((exists && !leftover && !pending) || !managed || project === undefined) return;
     if (pending) {
       yield* finishPendingSubmodules({ cwd: project.workspaceRoot, worktreePath }).pipe(
         Effect.mapError((cause) => new WorktreeRecreateError({ worktreePath, branch, cause })),

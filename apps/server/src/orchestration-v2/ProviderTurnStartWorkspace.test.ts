@@ -301,6 +301,25 @@ it.effect("recreates a branchless thread's worktree detached at the project chec
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("recreates a missing '<repo>-<name>' worktree next to the project checkout", () =>
+  Effect.gen(function* () {
+    // `wt new` and hermes put worktrees next to the checkout as `<repo>-<name>`.
+    const { fs, path, baseDir, restore, thread } = yield* fixture;
+    for (const worktreePath of [
+      path.join(baseDir, "other"),
+      path.join(baseDir, "project-"),
+      path.join(baseDir, "project-hermes", "nested"),
+      `${baseDir}/project-x/../elsewhere`,
+    ]) {
+      yield* restore.restore({ ...thread, worktreePath });
+      assert.isFalse(yield* fs.exists(worktreePath), worktreePath);
+    }
+    const sibling = path.join(baseDir, "project-hermes");
+    yield* restore.restore({ ...thread, worktreePath: sibling });
+    assert.isTrue(yield* fs.exists(path.join(sibling, ".git")));
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("leaves a managed non-Git directory with user files intact", () =>
   Effect.gen(function* () {
     const { fs, path, worktreePath, restore, thread } = yield* fixture;
