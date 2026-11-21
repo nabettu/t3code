@@ -69,6 +69,7 @@ import {
   type WsSubscribeServerConfigRpc,
 } from "@t3tools/contracts";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as WatchPush from "../src/watchPush/WatchPush.ts";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as RelayClient from "@t3tools/shared/relayClient";
@@ -1427,6 +1428,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         ProviderInstallationGate.layer,
         FetchHttpClient.layer,
         FeatureFlags.layerTest(),
+        Layer.mock(WatchPush.WatchPush)({}),
       );
 
       const layerAllServices = Layer.mergeAll(
