@@ -1,4 +1,5 @@
-import type { NextAction } from "@t3tools/client-runtime/next-actions";
+// oxlint-disable t3code/no-untranslated-copy -- custom-only copy stays English, so rebases never touch the catalogs
+import type { NextAction } from "@t3tools/shared/nextActions";
 import * as Haptics from "expo-haptics";
 import { Platform, Pressable, ScrollView } from "react-native";
 

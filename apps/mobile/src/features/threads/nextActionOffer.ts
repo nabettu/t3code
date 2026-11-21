@@ -1,6 +1,9 @@
-import { type NextAction, splitNextActions } from "@t3tools/client-runtime/next-actions";
+import { type NextAction, splitNextActions } from "@t3tools/shared/nextActions";
 
-import type { ThreadFeedEntry, ThreadFeedLatestRun } from "../../lib/threadActivity";
+import type {
+  ThreadFeedEntry,
+  ThreadFeedLatestRun,
+} from "@t3tools/client-runtime/work-log/thread-feed";
 
 const NO_ACTIONS: ReadonlyArray<NextAction> = [];
 

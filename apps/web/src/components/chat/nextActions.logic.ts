@@ -1,8 +1,8 @@
 import type { OrchestrationV2ConversationMessage, OrchestrationV2Run } from "@t3tools/contracts";
-import { splitNextActions } from "@t3tools/client-runtime/next-actions";
+import { offeredPromptSuggestion } from "@t3tools/client-runtime/state/thread-activity-announcement";
+import { splitNextActions } from "@t3tools/shared/nextActions";
 
 import type { Thread } from "../../types";
-import { offeredPromptSuggestion } from "./usePromptSuggestion";
 
 /** The next actions the thread's last reply suggests, while its run is the latest completed one. */
 export function offeredNextActions(

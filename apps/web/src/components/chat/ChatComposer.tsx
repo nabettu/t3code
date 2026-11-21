@@ -292,7 +292,7 @@ const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidErro
 import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
 import { ArrowRightIcon, BuildingIcon, ListTreeIcon, PlayIcon, ReplyIcon } from "lucide-react";
-import type { NextAction } from "@t3tools/client-runtime/next-actions";
+import type { NextAction } from "@t3tools/shared/nextActions";
 import { ComposerNextActions } from "./ComposerNextActions";
 import { TimelineBannerTitle } from "./TimelineTasks";
 import type { TimelineSummary } from "@t3tools/shared/timelineTasks";

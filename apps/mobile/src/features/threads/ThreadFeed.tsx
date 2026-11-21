@@ -71,7 +71,7 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
-import { splitNextActions } from "@t3tools/client-runtime/next-actions";
+import { splitNextActions } from "@t3tools/shared/nextActions";
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,
@@ -2487,7 +2487,7 @@ function renderFeedEntry(
           message.context,
           attachments.length > 0 ? attachments : pendingAttachments,
         )
-      : presentation.text;
+      : splitNextActions(presentation.text).markdown;
     const hasReviewCommentContext = presentation.text.includes("<review_comment");
     // Android does not reposition children after maxWidth clamps bubbles; definite width prevents wide-block overlap.
     const hasWideBlock = hasWideMarkdownBlock(renderedText, WIDE_MARKDOWN_BLOCK_OPTIONS);
