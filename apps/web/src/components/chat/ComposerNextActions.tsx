@@ -3,18 +3,21 @@ import { PencilIcon } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { Group, GroupSeparator } from "../ui/group";
+import { Kbd } from "../ui/kbd";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 export function ComposerNextActions({
   actions,
   onSend,
   onEdit,
+  shortcutLabels,
 }: {
   readonly actions: ReadonlyArray<NextAction>;
   readonly onSend: (prompt: string) => void;
   readonly onEdit: (prompt: string) => void;
+  readonly shortcutLabels: ReadonlyArray<string | null>;
 }) {
-  return actions.map((action) => (
+  return actions.map((action, index) => (
     <Group key={action.prompt} aria-label={action.label}>
       <Tooltip>
         <TooltipTrigger
@@ -28,6 +31,7 @@ export function ComposerNextActions({
           }
         >
           {action.label}
+          {shortcutLabels[index] ? <Kbd>{shortcutLabels[index]}</Kbd> : null}
         </TooltipTrigger>
         <TooltipPopup side="top">{action.reason ?? action.prompt}</TooltipPopup>
       </Tooltip>

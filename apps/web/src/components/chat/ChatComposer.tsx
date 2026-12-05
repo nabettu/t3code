@@ -46,6 +46,7 @@ import {
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
+  NEXT_ACTION_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -317,6 +318,7 @@ export interface ChatComposerHandle {
   openControl: (command: KeybindingCommand) => void;
   isModelPickerOpen: () => boolean;
   isCaretAtStart: () => boolean;
+  sendNextAction: (index: number) => boolean;
   compactContext: () => void;
   readSnapshot: () => {
     value: string;
@@ -2546,6 +2548,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     editPromptFromTraits(() => nextPrompt);
     submitComposer();
   };
+  const sendNextActionAtStable = useStableCallback((index: number) => {
+    const action = offeredNextActions?.[index];
+    if (action === undefined) return false;
+    sendNextAction(action.prompt);
+    return true;
+  });
   const nextActionBannerItems: readonly ComposerBannerStackItem[] = offeredNextActions
     ? [
         {
@@ -2557,6 +2565,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             <ComposerNextActions
               actions={offeredNextActions}
               onSend={sendNextAction}
+              shortcutLabels={NEXT_ACTION_KEYBINDING_COMMANDS.map((command) =>
+                shortcutLabelForCommand(keybindings, command, {
+                  context: { terminalFocus: false },
+                }),
+              )}
               onEdit={(nextPrompt) => editPromptFromTraits(() => nextPrompt)}
             />
           ),
@@ -3174,6 +3187,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
       compactContext: compactThreadContextStable,
       isModelPickerOpen: () => isComposerModelPickerOpen,
+      sendNextAction: sendNextActionAtStable,
       isCaretAtStart: () => {
         const range = composerEditorRef.current?.readSelectionRange();
         return range !== undefined && range.start === 0 && range.end === 0;

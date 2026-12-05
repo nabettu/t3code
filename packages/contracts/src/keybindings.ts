@@ -34,6 +34,12 @@ export const MODEL_PICKER_JUMP_KEYBINDING_COMMANDS = [
 export type ModelPickerJumpKeybindingCommand =
   (typeof MODEL_PICKER_JUMP_KEYBINDING_COMMANDS)[number];
 
+export const NEXT_ACTION_KEYBINDING_COMMANDS = [
+  "composer.nextAction.1",
+  "composer.nextAction.2",
+  "composer.nextAction.3",
+] as const;
+
 const THREAD_KEYBINDING_COMMANDS = [
   "thread.stop",
   "thread.steerQueuedMessage",
@@ -92,6 +98,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "composer.sendAlternate",
   "composer.sendBackground",
   "composer.sendAndNewThread",
+  ...NEXT_ACTION_KEYBINDING_COMMANDS,
   "composer.dictation",
   "composer.host",
   "composer.cycleHost",

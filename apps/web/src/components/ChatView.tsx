@@ -2746,6 +2746,10 @@ export default function ChatView(props: ChatViewProps) {
     }
   });
 
+  // A held chord repeats; swallow the repeats so one press sends one action.
+  const sendNextActionShortcut = (event: KeyboardEvent, index: number) =>
+    event.repeat || composerRef.current?.sendNextAction(index) === true;
+
   useChatShortcuts({
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
@@ -2782,6 +2786,9 @@ export default function ChatView(props: ChatViewProps) {
         const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
         if (next) onEnvironmentChangeStable(next.environmentId);
       },
+      "composer.nextAction.1": ({ event }) => sendNextActionShortcut(event, 0),
+      "composer.nextAction.2": ({ event }) => sendNextActionShortcut(event, 1),
+      "composer.nextAction.3": ({ event }) => sendNextActionShortcut(event, 2),
       "thread.steerQueuedMessage": ({ event }) =>
         routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(event.repeat) === true,
       "thread.editQueuedMessage": ({ event }) =>

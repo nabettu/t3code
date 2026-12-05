@@ -943,6 +943,32 @@ describe("composer and pull request shortcuts", () => {
   });
 });
 
+describe("Next action shortcuts", () => {
+  it("sends next actions with Control+Command+number without taking the thread jumps", () => {
+    const options = { platform: "MacIntel", context: { isDesktop: true } };
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "1", ctrlKey: true, metaKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+      "composer.nextAction.1",
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "1", metaKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+      "thread.jump.1",
+    );
+    assert.strictEqual(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "composer.nextAction.3", options),
+      "\u2303\u23183",
+    );
+  });
+});
+
 describe("Usage shortcuts", () => {
   it.each(["Linux", "MacIntel"])(
     "preserves desktop numbered thread shortcuts on Usage on %s",
