@@ -736,3 +736,29 @@ describe("findStepFromShortcut", () => {
     assert.isNull(findStepFromShortcut(event({ key: "g", metaKey: true }), "Win32"));
   });
 });
+
+describe("Next action shortcuts", () => {
+  it("sends next actions with Control+Command+number without taking the thread jumps", () => {
+    const options = { platform: "MacIntel", context: { isDesktop: true } };
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "1", ctrlKey: true, metaKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+      "composer.nextAction.1",
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(
+        event({ key: "1", metaKey: true }),
+        DEFAULT_RESOLVED_KEYBINDINGS,
+        options,
+      ),
+      "thread.jump.1",
+    );
+    assert.strictEqual(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "composer.nextAction.3", options),
+      "\u2303\u23183",
+    );
+  });
+});

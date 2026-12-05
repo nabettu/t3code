@@ -63,6 +63,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
+  NEXT_ACTION_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -426,6 +427,7 @@ export interface ChatComposerHandle {
   isModelPickerOpen: () => boolean;
   isVoiceInputActive: () => boolean;
   isCaretAtStart: () => boolean;
+  sendNextAction: (index: number) => boolean;
   compactContext: () => void;
   readSnapshot: () => {
     value: string;
@@ -3325,17 +3327,29 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     editPromptFromTraits(() => nextPrompt);
     submitComposer();
   };
+  const sendNextActionAtStable = useStableCallback((index: number) => {
+    const action = offeredNextActions?.[index];
+    if (action === undefined) return false;
+    sendNextAction(action.prompt);
+    return true;
+  });
   const nextActionBannerItems: readonly ComposerBannerStackItem[] = offeredNextActions
     ? [
         {
           id: "next-actions",
           variant: "default",
           icon: <ArrowRightIcon />,
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- custom-only copy stays English
           title: "Next",
           actions: (
             <ComposerNextActions
               actions={offeredNextActions}
               onSend={sendNextAction}
+              shortcutLabels={NEXT_ACTION_KEYBINDING_COMMANDS.map((command) =>
+                shortcutLabelForCommand(keybindings, command, {
+                  context: { terminalFocus: false },
+                }),
+              )}
               onEdit={(nextPrompt) => editPromptFromTraits(() => nextPrompt)}
             />
           ),
@@ -4284,6 +4298,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       compactContext: compactThreadContextStable,
       isModelPickerOpen: () => isComposerModelPickerOpen,
       isVoiceInputActive: () => voiceInputActive,
+      sendNextAction: sendNextActionAtStable,
       isCaretAtStart: () => {
         const range = composerEditorRef.current?.readSelectionRange();
         return range !== undefined && range.start === 0 && range.end === 0;

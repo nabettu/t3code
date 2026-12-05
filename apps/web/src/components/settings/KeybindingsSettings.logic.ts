@@ -577,6 +577,10 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
 };
 
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
+  if (command.startsWith("composer.nextAction.")) {
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- custom-only copy stays English
+    return `Composer: Send Next Action ${command.slice("composer.nextAction.".length)}`;
+  }
   const label = COMMAND_LABELS[command];
   if (label) return resolve(label);
   const usageLabel = USAGE_COMMAND_LABELS[command as keyof typeof USAGE_COMMAND_LABELS];
