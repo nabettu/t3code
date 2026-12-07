@@ -1,8 +1,4 @@
-import type {
-  OrchestrationV2ThreadShell,
-  OrchestrationV2ShellTimelineTask,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
 import {
   summarizeTimeline,
   type TimelineSummary,
@@ -13,17 +9,13 @@ import {
 import { todoProgressSummary, type TodoProgressSummary } from "./todoProgress.ts";
 
 /**
- * One progress tree for a thread. The claude-timeline task tree is the trunk; the latest todo
- * list breaks down its step in progress, and the latest run's subagents break down the running
- * todo step (else the tree's step). A source that has a step to sit under shows only while it has
- * open work, so a finished breakdown never marks the step itself done.
+ * One progress tree for a thread: the latest todo list, with the latest run's subagents under its
+ * running step. Subagents under a todo list show only while they have open work, so a finished
+ * breakdown never marks the step itself done.
  */
 export type ThreadProgress = TimelineSummary;
 
-type ProgressShell = Pick<
-  OrchestrationV2ThreadShell,
-  "todoProgress" | "childWork" | "timelineTasks" | "latestRunId"
->;
+type ProgressShell = Pick<OrchestrationV2ThreadShell, "todoProgress" | "childWork" | "latestRunId">;
 
 const STEP_STATUS = {
   completed: "completed",
@@ -64,15 +56,6 @@ function restTask(
   const status = done === rest ? "completed" : done > 0 ? "in_progress" : "pending";
   const units = status === "in_progress" ? ([done, rest] as const) : undefined;
   return [{ ...task(id, parent, `${rest} more`, status, units), weight: rest }];
-}
-
-function timelineSource(tasks: ReadonlyArray<OrchestrationV2ShellTimelineTask>) {
-  return (parent: string | null): TimelineTask[] =>
-    tasks.map((entry) => ({
-      ...entry,
-      id: `tree:${entry.id}`,
-      parent: entry.parent === null ? parent : `tree:${entry.parent}`,
-    }));
 }
 
 function todoSource(todo: TodoProgressSummary) {
@@ -124,22 +107,16 @@ export function threadProgress(
   threadIndex: ReadonlyMap<ThreadId, ProgressShell>,
 ): ThreadProgress | null {
   if (shell === null) return null;
-  const tree =
-    shell.timelineTasks != null && shell.timelineTasks.length > 0
-      ? timelineSource(shell.timelineTasks)(null)
-      : [];
-  const treeStep = tree.length === 0 ? null : (summarizeTimeline(tree).current?.id ?? null);
   const todo = shellTodo(shell);
-  const showsTodo = todo !== null && (tree.length === 0 || todo.completed < todo.total);
-  const todoTasks = showsTodo ? todoSource(todo)(treeStep) : [];
-  const todoStep = showsTodo ? todo.steps.findIndex((step) => step.status === "running") : -1;
+  const todoTasks = todo === null ? [] : todoSource(todo)(null);
+  const todoStep = todo === null ? -1 : todo.steps.findIndex((step) => step.status === "running");
   const work = shell.childWork;
-  const hasBase = tree.length > 0 || todoTasks.length > 0;
-  const showsAgents = work != null && work.total > 0 && (!hasBase || work.finished < work.total);
+  const showsAgents =
+    work != null && work.total > 0 && (todoTasks.length === 0 || work.finished < work.total);
   const agentTasks = showsAgents
-    ? agentSource(work, threadIndex)(todoStep >= 0 ? `todo:${todoStep}` : treeStep)
+    ? agentSource(work, threadIndex)(todoStep >= 0 ? `todo:${todoStep}` : null)
     : [];
-  const tasks = [...tree, ...todoTasks, ...agentTasks];
+  const tasks = [...todoTasks, ...agentTasks];
   return tasks.length === 0 ? null : summarizeTimeline(tasks);
 }
 

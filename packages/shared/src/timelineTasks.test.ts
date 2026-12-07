@@ -1,123 +1,24 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  applyTimelineOps,
-  formatTimelinePercent,
-  shellTimelineTasks,
-  summarizeTimeline,
-  timelineRowWindow,
-  timelineTasksFromItems,
-} from "./timelineTasks.ts";
+import { formatTimelinePercent, summarizeTimeline, timelineRowWindow } from "./timelineTasks.ts";
 
-const PLAN = [
-  { op: "add", id: "photo", title: "写真の並べ替え" },
-  { op: "add", id: "spec", parent: "photo", title: "仕様の確定", weight: 1 },
-  { op: "add", id: "api", parent: "photo", title: "API 層", weight: 3 },
-  { op: "add", id: "mutation", parent: "api", title: "位置変更 mutation" },
-  { op: "add", id: "unit", parent: "api", title: "単体テスト" },
-  { op: "add", id: "ui", parent: "photo", title: "UI: ドラッグ操作", weight: 2, done: [0, 5] },
-  { op: "add", id: "e2e", parent: "photo", title: "E2E", weight: 2 },
+type Task = Parameters<typeof summarizeTimeline>[0][number];
+const t = (
+  id: string,
+  parent: string | null,
+  status: Task["status"],
+  extra: Partial<Task> = {},
+): Task => ({ id, parent, title: id, status, weight: 1, ...extra });
+
+const tree = (): Task[] => [
+  t("photo", null, "in_progress", { title: "写真の並べ替え" }),
+  t("spec", "photo", "completed", { title: "仕様の確定" }),
+  t("api", "photo", "completed", { title: "API 層", weight: 3 }),
+  t("mutation", "api", "completed"),
+  t("unit", "api", "completed"),
+  t("ui", "photo", "in_progress", { title: "UI: ドラッグ操作", weight: 2, done: [2, 5] }),
+  t("e2e", "photo", "blocked", { title: "E2E", weight: 2 }),
 ];
-
-const PROGRESS = [
-  { op: "update", id: "spec", status: "completed" },
-  { op: "update", id: "mutation", status: "completed" },
-  { op: "update", id: "unit", status: "completed" },
-  { op: "update", id: "ui", done: [2, 5], note: "並べ替え後の保存まで" },
-  { op: "update", id: "e2e", status: "blocked", note: "エミュレータ未起動で止まっている" },
-];
-
-const tree = () => applyTimelineOps(applyTimelineOps([], PLAN), PROGRESS);
-
-describe("applyTimelineOps", () => {
-  it("adds tasks under their parents with weights", () => {
-    const tasks = applyTimelineOps([], PLAN);
-    expect(tasks.map((task) => [task.id, task.parent, task.weight])).toEqual([
-      ["photo", null, 1],
-      ["spec", "photo", 1],
-      ["api", "photo", 3],
-      ["mutation", "api", 1],
-      ["unit", "api", 1],
-      ["ui", "photo", 2],
-      ["e2e", "photo", 2],
-    ]);
-  });
-
-  it("sets status from done, and a group's status from its subtasks", () => {
-    const tasks = tree();
-    const byId = new Map(tasks.map((task) => [task.id, task]));
-    expect(byId.get("ui")).toMatchObject({ status: "in_progress", done: [2, 5] });
-    expect(byId.get("api")?.status).toBe("completed");
-    expect(byId.get("photo")?.status).toBe("in_progress");
-    expect(byId.get("e2e")).toMatchObject({
-      status: "blocked",
-      note: "エミュレータ未起動で止まっている",
-    });
-  });
-
-  it("skips what the mod refuses and keeps the rest of the call", () => {
-    const tasks = applyTimelineOps(applyTimelineOps([], PLAN), [
-      { op: "add", id: "spec", title: "duplicate" },
-      { op: "add", id: "orphan", parent: "missing" },
-      { op: "update", id: "missing", status: "completed" },
-      { op: "update", id: "ui", done: [6, 5] },
-      { op: "update", id: "spec", weight: 0 },
-      { op: "update", id: "api", status: "completed", title: "API" },
-      "not an op",
-      { op: "update", id: "spec", status: "completed" },
-    ]);
-    const byId = new Map(tasks.map((task) => [task.id, task]));
-    expect(byId.has("orphan")).toBe(false);
-    expect(byId.get("spec")).toMatchObject({ title: "仕様の確定", weight: 1, status: "completed" });
-    expect(byId.get("ui")?.done).toEqual([0, 5]);
-    // A group keeps the status its subtasks make; only the title change lands.
-    expect(byId.get("api")).toMatchObject({ title: "API", status: "pending" });
-  });
-
-  it("refuses an operation with a malformed field, as the mod does", () => {
-    const tasks = applyTimelineOps(applyTimelineOps([], PLAN), [
-      { op: "add", id: "n", parent: null },
-      { op: "add", id: "w", weight: "3" },
-      { op: "add", id: "d", done: [1] },
-      { op: "add", id: "s", status: "done" },
-      { op: "update", id: "spec", title: 3, status: "completed" },
-    ]);
-    expect(tasks.map((task) => task.id)).toEqual(PLAN.map((op) => op.id));
-    expect(tasks.find((task) => task.id === "spec")?.status).toBe("pending");
-  });
-
-  it("drops a task's own units once it gets subtasks", () => {
-    const tasks = applyTimelineOps(applyTimelineOps([], PLAN), [
-      { op: "add", id: "drag", parent: "ui", title: "drag" },
-      { op: "remove", id: "drag" },
-    ]);
-    expect(tasks.find((task) => task.id === "ui")?.done).toBeUndefined();
-  });
-
-  it("keeps a group's status after its subtasks go, as the mod does", () => {
-    const tasks = applyTimelineOps(
-      [],
-      [
-        { op: "add", id: "p" },
-        { op: "add", id: "c", parent: "p", status: "completed" },
-        { op: "remove", id: "c" },
-      ],
-    );
-    expect(tasks).toMatchObject([{ id: "p", status: "completed" }]);
-  });
-
-  it("removes a task with its subtasks", () => {
-    const tasks = applyTimelineOps(applyTimelineOps([], PLAN), [{ op: "remove", id: "api" }]);
-    expect(tasks.map((task) => task.id)).toEqual(["photo", "spec", "ui", "e2e"]);
-  });
-
-  it("fills every unit when a task is completed", () => {
-    const tasks = applyTimelineOps(applyTimelineOps([], PLAN), [
-      { op: "update", id: "ui", status: "completed" },
-    ]);
-    expect(tasks.find((task) => task.id === "ui")?.done).toEqual([5, 5]);
-  });
-});
 
 describe("summarizeTimeline", () => {
   it("weights siblings and splits the bar by leaf status", () => {
@@ -134,43 +35,24 @@ describe("summarizeTimeline", () => {
   });
 
   it("matches the mod's example: weight 3 done beside weight 1 not started is 75%", () => {
-    const summary = summarizeTimeline(
-      applyTimelineOps(
-        [],
-        [
-          { op: "add", id: "demo", title: "demo" },
-          { op: "add", id: "a", parent: "demo", weight: 3 },
-          { op: "add", id: "b", parent: "demo", weight: 1 },
-          { op: "update", id: "a", status: "completed" },
-        ],
-      ),
-    );
+    const summary = summarizeTimeline([
+      t("demo", null, "in_progress"),
+      t("a", "demo", "completed", { weight: 3 }),
+      t("b", "demo", "pending"),
+    ]);
     expect(summary.shares.completed).toBeCloseTo(0.75);
     expect(summary.status).toBe("in_progress");
     expect(summary.current).toBeNull();
   });
 
   it("stays below 100% until every task is completed", () => {
-    const almost = summarizeTimeline(
-      applyTimelineOps(
-        [],
-        [
-          { op: "add", id: "r" },
-          { op: "add", id: "a", parent: "r", weight: 1_000_000, status: "completed" },
-          { op: "add", id: "b", parent: "r" },
-        ],
-      ),
-    );
+    const almost = summarizeTimeline([
+      t("r", null, "in_progress"),
+      t("a", "r", "completed", { weight: 1_000_000 }),
+      t("b", "r", "pending"),
+    ]);
     expect(almost.shares.completed).toBeLessThan(1);
-    const all = summarizeTimeline(
-      applyTimelineOps(
-        [],
-        [
-          { op: "add", id: "r" },
-          { op: "add", id: "a", parent: "r", status: "completed" },
-        ],
-      ),
-    );
+    const all = summarizeTimeline([t("r", null, "completed"), t("a", "r", "completed")]);
     expect(all.shares.completed).toBe(1);
     expect(all.status).toBe("completed");
   });
@@ -188,70 +70,6 @@ describe("summarizeTimeline", () => {
     ]);
     expect(rows.find((row) => row.task.id === "ui")?.completed).toBeCloseTo(0.4);
     expect(rows.find((row) => row.task.id === "api")?.status).toBe("completed");
-  });
-});
-
-describe("timelineTasksFromItems", () => {
-  const call = (
-    ops: unknown,
-    status = "completed",
-    toolName = "mcp__timeline__timeline_tasks",
-  ) => ({
-    type: "dynamic_tool" as const,
-    toolName,
-    status,
-    input: { ops },
-  });
-
-  it("replays the finished timeline_tasks calls in order", () => {
-    const summary = summarizeTimeline(
-      timelineTasksFromItems([
-        call(PLAN),
-        { type: "assistant_message" as const },
-        call(PROGRESS),
-        call([{ op: "update", id: "e2e", status: "completed" }], "failed"),
-        call([{ op: "remove", id: "photo" }], "completed", "mcp__other__tool"),
-        {
-          type: "dynamic_tool" as const,
-          toolName: "mcp__timeline__timeline_tasks",
-          status: "completed",
-          input: "x",
-        },
-      ]),
-    );
-    expect(summary?.blocked.map((task) => task.id)).toEqual(["e2e"]);
-    expect(summary?.leaves).toEqual({ completed: 3, total: 5 });
-  });
-
-  it("replays in ordinal order, since older history is appended at the end", () => {
-    const summary = summarizeTimeline(
-      timelineTasksFromItems([
-        { ...call(PROGRESS), ordinal: 2 },
-        { ...call(PLAN), ordinal: 1 },
-      ]),
-    );
-    expect(summary?.leaves).toEqual({ completed: 3, total: 5 });
-  });
-
-  it("is null without a timeline tree", () => {
-    expect(timelineTasksFromItems([call([], "completed", "mcp__other__tool")])).toEqual([]);
-    expect(timelineTasksFromItems([call([{ op: "update", id: "x" }])])).toEqual([]);
-  });
-});
-
-describe("shellTimelineTasks", () => {
-  it("keeps the first tasks, so every kept task still has its parent", () => {
-    const ops = Array.from({ length: 205 }, (_, index) => ({
-      op: "add",
-      id: `t${index}`,
-      ...(index === 0 ? {} : { parent: `t${index - 1}` }),
-      title: "x".repeat(200),
-    }));
-    const kept = shellTimelineTasks(applyTimelineOps([], ops));
-    expect(kept).toHaveLength(200);
-    expect(kept?.at(-1)?.parent).toBe("t198");
-    expect(kept?.[0]?.title).toHaveLength(120);
-    expect(shellTimelineTasks([])).toBeNull();
   });
 });
 
@@ -285,21 +103,11 @@ describe("timelineRowWindow", () => {
   });
 
   it("starts at the first open task without subtasks, not at its open parent", () => {
-    const tasks = summarizeTimeline(
-      applyTimelineOps(
-        [],
-        [
-          { op: "add", id: "p" },
-          ...Array.from({ length: 39 }, (_, index) => ({
-            op: "add",
-            id: `c${index}`,
-            parent: "p",
-            status: "completed",
-          })),
-          { op: "add", id: "now", parent: "p", status: "in_progress" },
-        ],
-      ),
-    ).rows;
+    const tasks = summarizeTimeline([
+      t("p", null, "in_progress"),
+      ...Array.from({ length: 39 }, (_, index) => t(`c${index}`, "p", "completed")),
+      t("now", "p", "in_progress"),
+    ]).rows;
     const { start, end } = timelineRowWindow(tasks, 30);
     expect(tasks.slice(start, end).map((row) => row.task.id)).toContain("now");
   });

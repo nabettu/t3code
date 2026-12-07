@@ -34,17 +34,11 @@ const childWork = {
     { threadId: null, title: "Native", finished: true },
   ],
 };
-const timelineTasks = [
-  { id: "goal", parent: null, title: "Goal", status: "in_progress", weight: 1 },
-  { id: "a", parent: "goal", title: "A", status: "completed", weight: 1 },
-  { id: "b", parent: "goal", title: "B", status: "blocked", weight: 1, note: "waiting" },
-] as const;
 const shell = (fields: object) => ({
   ...v2ThreadShell,
   latestRunId: runId,
   todoProgress: null,
   childWork: null,
-  timelineTasks: null,
   ...fields,
 });
 const titles = (progress: ReturnType<typeof threadProgress>) =>
@@ -63,54 +57,35 @@ describe("threadProgress", () => {
     expect(progress && progressPercentLabel(progress)).toBe("33%");
   });
 
-  it("breaks the tree's current step down into todo steps, and those into subagents", () => {
-    const tree = [
-      { id: "goal", parent: null, title: "Goal", status: "in_progress", weight: 1 },
-      { id: "a", parent: "goal", title: "A", status: "completed", weight: 1 },
-      { id: "b", parent: "goal", title: "B", status: "in_progress", weight: 2 },
-      { id: "c", parent: "goal", title: "C", status: "blocked", weight: 1, note: "waiting" },
-    ] as const;
+  it("breaks the running todo step down into subagents", () => {
     const progress = threadProgress(
-      shell({ todoProgress: todo, childWork, timelineTasks: tree }),
+      shell({ todoProgress: todo, childWork }),
       new Map([[childId, childShell]]),
     );
     expect(titles(progress)).toEqual([
-      "Goal:in_progress",
-      "  A:completed",
-      "  B:in_progress",
-      "    Read the code:completed",
-      "    Fix the bug:in_progress",
-      "      Child:in_progress",
-      "      Native:completed",
-      "    Test:pending",
-      "  C:blocked",
+      "Read the code:completed",
+      "Fix the bug:in_progress",
+      "  Child:in_progress",
+      "  Native:completed",
+      "Test:pending",
     ]);
-    // B weighs 2 of 4: todo 1/3 done, and "Fix the bug" is half its subagents' (1/4 + 1) / 2.
-    const b = (1 + 5 / 8) / 3;
-    expect(progress?.shares.completed).toBeCloseTo((1 + 2 * b) / 4);
-    expect(progress?.blocked.map((task) => task.title)).toEqual(["C"]);
+    // "Fix the bug" is half its subagents' (1/4 + 1) / 2.
+    expect(progress?.shares.completed).toBeCloseTo((1 + 5 / 8) / 3);
     expect(progress?.current?.title).toBe("Child");
   });
 
-  it("leaves out a finished todo list or subagents once they would sit under a step", () => {
+  it("leaves out finished subagents under a todo list, which stays done or not", () => {
     const steps = todo.steps.map((step) => ({ ...step, status: "completed" as const }));
-    const finishedTodo = { ...todo, completed: 3, steps };
     const finishedWork = {
       ...childWork,
       finished: 2,
       children: childWork.children.map((child) => ({ ...child, finished: true })),
     };
-    const withTree = threadProgress(
-      shell({ todoProgress: finishedTodo, childWork: finishedWork, timelineTasks }),
+    const progress = threadProgress(
+      shell({ todoProgress: { ...todo, completed: 3, steps }, childWork: finishedWork }),
       new Map(),
     );
-    expect(titles(withTree)).toEqual(["Goal:blocked", "  A:completed", "  B:blocked"]);
-    // Without a tree the todo list is the trunk and stays, done or not.
-    const withoutTree = threadProgress(
-      shell({ todoProgress: finishedTodo, childWork: finishedWork }),
-      new Map(),
-    );
-    expect(titles(withoutTree)).toEqual([
+    expect(titles(progress)).toEqual([
       "Read the code:completed",
       "Fix the bug:completed",
       "Test:completed",
@@ -135,7 +110,7 @@ describe("threadProgress", () => {
     );
     expect(done && progressPercentLabel(done)).toBe("100%");
     const open = threadProgress(
-      shell({ timelineTasks: [{ ...timelineTasks[0], done: [99, 100] }] }),
+      shell({ todoProgress: { runId, completed: 99, total: 100, current: null, steps: [] } }),
       new Map(),
     );
     expect(open && progressPercentLabel(open)).toBe("99%");
