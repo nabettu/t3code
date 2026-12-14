@@ -1907,7 +1907,7 @@ function ThreadDetailBody(
                   />
                   {props.onSettle ? (
                     <SettleFloatingButton
-                      onPress={props.onSettle}
+                      onSettle={props.onSettle}
                       lift={floatingControlLift}
                       room={settleRoom}
                     />
