@@ -979,7 +979,8 @@ function ThreadRouteContent(
         navigation.isFocused() &&
         params?.environmentId === String(thread.environmentId) &&
         params?.threadId === String(thread.id);
-      if (settled && stillShown) selectWorkspaceTab("threads");
+      // Without `list`, Chats would reopen this very chat.
+      if (settled && stillShown) selectWorkspaceTab("threads", { list: true });
     });
   };
   const handleOpenGitInspector = () => {
