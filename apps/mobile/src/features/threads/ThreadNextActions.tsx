@@ -31,7 +31,7 @@ export function ThreadNextActions(props: {
           onAccessibilityAction={(event) => {
             if (event.nativeEvent.actionName === "longpress") props.onEdit(action);
           }}
-          className="max-w-64 rounded-2xl bg-subtle px-3 py-1.5 active:opacity-70"
+          className="max-w-64 rounded-2xl border border-border bg-subtle px-3 py-1.5 active:opacity-70"
           onPress={() => {
             void Haptics.selectionAsync();
             props.onSend(action);
