@@ -70,7 +70,7 @@ function BalanceLines({
   return (
     <View className={wide ? "flex-row flex-wrap gap-4" : detail ? "gap-5" : "gap-2.5"}>
       {ledgerLines(row, fields, now, used, clock, m).map(
-        ({ key, cell, balance, label, stamp, fill, flag, pace, tick }) => (
+        ({ key, cell, balance, label, stamp, fill, flag, tick }) => (
           <View key={key} className={wide ? "min-w-40 flex-1 gap-1" : "gap-1"}>
             <View className="flex-row flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <Text className="text-xs font-t3-medium text-foreground-muted">{label}</Text>
@@ -94,7 +94,6 @@ function BalanceLines({
                   {flag}
                 </Text>
               ) : null}
-              {pace ? <Text className="text-xs text-foreground-tertiary">{pace}</Text> : null}
               {stamp && !cell?.locked ? (
                 <Text className="ml-auto text-xs tabular-nums text-foreground-muted">{stamp}</Text>
               ) : null}

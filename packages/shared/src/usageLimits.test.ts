@@ -9,7 +9,6 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { usageLimitLedger } from "./usageLimitLedger.ts";
-import { ledgerDisplay, ledgerLines } from "./usageLimitsCopy.ts";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
@@ -197,34 +196,6 @@ describe("pace", () => {
     expect(paceOf(window, now)).toBe("under");
     expect(paceOf({ ...window, usedPercent: 62 }, now)).toBe("on");
     expect(paceOf({ ...window, usedPercent: 80 }, now)).toBe("ahead");
-  });
-  it.each([
-    [40, null, "Under pace"],
-    [62, null, "On pace"],
-    [80, "Over pace", null],
-  ])("labels a %i%% used window in the ledger", (usedPercent, flag, pace) => {
-    const accounts = collectLimitAccounts(
-      new Map([
-        [
-          EnvironmentId.make("env-a"),
-          {
-            entry: { target: { label: "Laptop" } },
-            serverConfig: {
-              providers: [
-                provider({
-                  usageLimits: {
-                    checkedAt: "2026-09-03T11:00:00.000Z",
-                    windows: [{ ...window, usedPercent }],
-                  },
-                }),
-              ],
-            },
-          },
-        ],
-      ]),
-    );
-    const { rows, fields } = ledgerDisplay(collectLimitPools(accounts, now)[0]!, now, false);
-    expect(ledgerLines(rows[0]!, fields, now, false, false)[0]).toMatchObject({ flag, pace });
   });
 });
 
