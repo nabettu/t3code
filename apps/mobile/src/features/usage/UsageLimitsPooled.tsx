@@ -112,7 +112,7 @@ function BalanceLines({
                       ...(!cell.locked && !cell.stale && { backgroundColor: accent }),
                     }}
                   />
-                  {cell.overPace && tick !== null ? (
+                  {!cell.locked && tick !== null ? (
                     <View
                       className="absolute -top-0.5 h-2 w-px bg-foreground"
                       style={{ left: `${tick}%` }}

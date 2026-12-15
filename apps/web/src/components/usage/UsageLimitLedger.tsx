@@ -56,7 +56,7 @@ function LimitValue({
   }
   const { window, remaining, low, overPace, stale, locked, timeLeft } = cell;
   const value = usageLimitDisplayPercent(remaining, used);
-  const tick = overPace && timeLeft != null ? usageLimitDisplayPercent(timeLeft, used) : null;
+  const tick = !locked && timeLeft != null ? usageLimitDisplayPercent(timeLeft, used) : null;
   const muted = stale || locked;
   const warning = muted ? null : low ? gt`Low` : overPace ? gt`Over pace` : null;
   const fill = muted ? "var(--muted-foreground)" : warning ? "var(--warning-foreground)" : color;
