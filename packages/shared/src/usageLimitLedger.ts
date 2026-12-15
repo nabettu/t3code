@@ -114,12 +114,9 @@ function limitCell(member: LimitPoolMember, row: ReturnType<typeof access>, now:
   const low = window.usedPercent >= 90 && window.usedPercent < 100;
   const family = row.byFamily?.get(modelFamily(account, window)) ?? 0;
   const readyAt = family === "stale" ? Infinity : Math.max(row.readyAt, family);
-  const overPace =
-    readyAt === 0 &&
-    !locked &&
-    timeLeft !== null &&
-    remaining > 0 &&
-    paceOf(window, now) === "ahead";
+  const pace =
+    readyAt === 0 && !locked && timeLeft !== null && remaining > 0 ? paceOf(window, now) : null;
+  const overPace = pace === "ahead";
   return {
     window,
     readyAt,
@@ -131,6 +128,7 @@ function limitCell(member: LimitPoolMember, row: ReturnType<typeof access>, now:
     locked,
     unlock,
     low,
+    pace,
     overPace,
     uncertain:
       (scoped || window.kind === "session") &&

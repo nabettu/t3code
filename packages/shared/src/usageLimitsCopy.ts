@@ -14,6 +14,7 @@ import {
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
   type LimitAccount,
   type LimitPool,
+  type LimitPace,
   type LimitPoolWindow,
   type LimitPresentations,
   type LimitReading,
@@ -502,6 +503,15 @@ export function ledgerCellTimes(
   return [unlock, refill] as const;
 }
 
+/** Quiet note for windows that are not over pace; "ahead" is the warning flag instead. */
+export function ledgerPaceNote(pace: LimitPace | null, resolve: M = mFallback) {
+  return pace === "on"
+    ? resolve(msg("On pace"))
+    : pace === "under"
+      ? resolve(msg("Under pace"))
+      : null;
+}
+
 export function ledgerLines(
   row: LedgerRow,
   fields: ReturnType<typeof ledgerDisplay>["fields"],
@@ -547,6 +557,7 @@ export function ledgerLines(
       label,
       cell,
       flag,
+      pace: flag || cell.stale ? null : ledgerPaceNote(cell.pace, resolve),
       balance: ledgerBalance(cell, used, resolve),
       stamp: ledgerCellTimes(cell, time, resolve).join(" · "),
       fill: usageLimitDisplayPercent(cell.remaining, used),

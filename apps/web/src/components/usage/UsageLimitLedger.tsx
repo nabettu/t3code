@@ -6,6 +6,7 @@ import {
   ledgerBalance,
   ledgerCellTimes,
   ledgerCountdown,
+  ledgerPaceNote,
   ledgerSourceLabel,
   ledgerStatus,
   ledgerTable,
@@ -59,6 +60,7 @@ function LimitValue({
   const tick = overPace && timeLeft != null ? usageLimitDisplayPercent(timeLeft, used) : null;
   const muted = stale || locked;
   const warning = muted ? null : low ? gt`Low` : overPace ? gt`Over pace` : null;
+  const paceNote = muted || warning ? null : ledgerPaceNote(cell.pace, m);
   const fill = muted ? "var(--muted-foreground)" : warning ? "var(--warning-foreground)" : color;
   const [timing, refill] = muted
     ? ledgerCellTimes(cell, (at) => ledgerCountdown(at, now, m), m)
@@ -91,6 +93,11 @@ function LimitValue({
             {low ? <AlertTriangleIcon className="size-3" /> : <TrendingUpIcon className="size-3" />}
             <span className="sr-only @min-[16rem]/value:not-sr-only">{warning}</span>
           </SharedTooltipTrigger>
+        )}
+        {paceNote && (
+          <span className="text-muted-foreground/70 sr-only @min-[16rem]/value:not-sr-only">
+            {paceNote}
+          </span>
         )}
         {!locked && timing && (
           <span className="ms-auto text-end text-muted-foreground">{timing}</span>
