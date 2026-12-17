@@ -1298,7 +1298,19 @@ export const layer: Layer.Layer<
           return;
         }
       }
-      const recreateResult = yield* Effect.result(restoreMissingWorktree(projection.thread));
+      // A steer keeps its live session; the next send moves the thread to the project folder.
+      const recreateResult = yield* Effect.result(
+        restoreMissingWorktree(projection.thread).pipe(
+          Effect.catchTags({
+            WorktreeRemovedError: (removed) =>
+              Effect.logWarning("not recreating removed worktree", {
+                threadId: projection.thread.id,
+                worktreePath: removed.worktreePath,
+                branch: removed.branch,
+              }).pipe(Effect.as(undefined)),
+          }),
+        ),
+      );
       if (recreateResult._tag === "Failure") {
         if (input.willRetry === true) return yield* recreateResult.failure;
         const { worktreePath } = projection.thread;

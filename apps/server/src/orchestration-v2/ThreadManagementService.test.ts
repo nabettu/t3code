@@ -29,6 +29,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import {
   ThreadWorktreeRestore,
   WorktreeRecreateError,
+  WorktreeRemovedError,
 } from "../workspace/restoreMissingWorktree.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
@@ -220,11 +221,16 @@ it.effect(
 );
 
 it.effect.each([
-  { label: "fails a send that starts a turn", running: false },
-  { label: "still steers a running turn", running: true },
-])("sendToThread with an unrecoverable missing worktree $label", ({ running }) => {
-  const projectId = ProjectId.make(`project:worktree-gone:${running}`);
-  const threadId = ThreadId.make(`thread:worktree-gone:${running}`);
+  { label: "fails a send that starts a turn", running: false, removed: false },
+  { label: "still steers a running turn", running: true, removed: false },
+  {
+    label: "moves a send to the project folder when it was removed",
+    running: false,
+    removed: true,
+  },
+])("sendToThread with an unrecoverable missing worktree $label", ({ running, removed }) => {
+  const projectId = ProjectId.make(`project:worktree-gone:${running}:${removed}`);
+  const threadId = ThreadId.make(`thread:worktree-gone:${running}:${removed}`);
   const layer = makeLayer({
     worktreeRestore: Layer.succeed(ThreadWorktreeRestore, {
       markSetupPending: () => Effect.void,
@@ -234,11 +240,13 @@ it.effect.each([
       restoreLeased: () => Effect.void,
       restore: () =>
         Effect.fail(
-          new WorktreeRecreateError({
-            worktreePath: "/worktrees/gone",
-            branch: "t3/gone",
-            cause: new Error("branch_checked_out_in_worktree"),
-          }),
+          removed
+            ? new WorktreeRemovedError({ worktreePath: "/worktrees/gone", branch: "t3/gone" })
+            : new WorktreeRecreateError({
+                worktreePath: "/worktrees/gone",
+                branch: "t3/gone",
+                cause: new Error("branch_checked_out_in_worktree"),
+              }),
         ),
     }),
   });
@@ -325,7 +333,7 @@ it.effect.each([
       }),
     );
 
-    if (running) {
+    if (running || removed) {
       expect(result._tag).toBe("Success");
     } else {
       expect(result._tag).toBe("Failure");
@@ -333,6 +341,10 @@ it.effect.each([
         expect(result.failure._tag).toBe("ThreadManagementWorktreeRestoreError");
       }
     }
+    const { thread } = yield* orchestrator.getThreadProjection(threadId);
+    expect([thread.worktreePath, thread.branch]).toEqual(
+      removed ? [null, null] : ["/worktrees/gone", "t3/gone"],
+    );
   }).pipe(Effect.provide(layer));
 });
 

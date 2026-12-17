@@ -987,21 +987,34 @@ const make = Effect.gen(function* () {
     // Turn start would fail on its own after the send reported success; a replay keeps its answer.
     // A live steer and a receipt replay without a target turn need no workspace.
     if (!missingSteeringTarget && dispatchMode.type !== "steer_active") {
-      yield* worktreeRestore
-        .restore(target.thread)
-        .pipe(
-          Effect.catch((cause) =>
-            hasReceipt(input.commandId).pipe(
-              Effect.flatMap((replay) =>
-                replay
-                  ? Effect.void
-                  : Effect.fail(
-                      new ThreadManagementWorktreeRestoreError({ threadId: input.threadId, cause }),
-                    ),
-              ),
+      yield* worktreeRestore.restore(target.thread).pipe(
+        // Removed outside T3 with nothing left to restore: continue in the project folder.
+        // A queued send waits for the active turn, which still runs in the old folder.
+        Effect.catchTags({
+          WorktreeRemovedError: () =>
+            dispatchMode.type !== "start_immediately"
+              ? Effect.void
+              : dispatch({
+                  type: "thread.metadata.update",
+                  commandId: CommandId.make(`${input.commandId}:leave-removed-worktree`),
+                  threadId: input.threadId,
+                  worktreePath: null,
+                  branch: null,
+                  expectedWorktreePath: target.thread.worktreePath,
+                }),
+        }),
+        Effect.catch((cause) =>
+          hasReceipt(input.commandId).pipe(
+            Effect.flatMap((replay) =>
+              replay
+                ? Effect.void
+                : Effect.fail(
+                    new ThreadManagementWorktreeRestoreError({ threadId: input.threadId, cause }),
+                  ),
             ),
           ),
-        );
+        ),
+      );
     }
 
     const dispatched = yield* dispatch({

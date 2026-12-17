@@ -52,6 +52,15 @@ class WorktreeRecreateNoBaseError extends Schema.TaggedError<WorktreeRecreateNoB
   }
 }
 
+export class WorktreeRemovedError extends Schema.TaggedError<WorktreeRemovedError>()(
+  "WorktreeRemovedError",
+  { worktreePath: Schema.String, branch: Schema.NullOr(Schema.String) },
+) {
+  override get message(): string {
+    return `The worktree at ${this.worktreePath} was removed and ${this.branch === null ? "has no branch" : `branch '${this.branch}' is gone`}, so it was not recreated.`;
+  }
+}
+
 // `git worktree remove` skips pnpm junctions on Windows, leaving these behind without a checkout.
 const LEFTOVER_WORKTREE_ENTRIES = new Set(["node_modules", ".next"]);
 
@@ -214,20 +223,21 @@ export const makeRestoreMissingWorktree = Effect.fn("makeRestoreMissingWorktree"
     return null;
   });
 
+  // A failed lookup keeps the old behaviour of trying the checkout.
+  const branchSurvives = Effect.fn("restoreMissingWorktree.branchSurvives")(
+    function* (cwd: string, branch: string) {
+      if ((yield* gitWorkflow.listLocalBranchNames(cwd)).includes(branch)) return true;
+      return (yield* gitWorkflow.resolvePublishedBranchRef(cwd, branch)) !== null;
+    },
+    Effect.orElseSucceed(() => true),
+  );
+
   const addCheckout = Effect.fn("restoreMissingWorktree.addCheckout")(function* (
-    input: { readonly cwd: string; readonly worktreePath: string; readonly branch: string | null },
+    input: { readonly cwd: string; readonly worktreePath: string; readonly branch: string },
     createWorktreeOptions: GitVcsDriver.CreateWorktreeOptions,
   ) {
     const { cwd, worktreePath, branch } = input;
     yield* gitWorkflow.pruneWorktrees({ cwd });
-    // A merged thread's branch is gone, so follow-up questions read the project checkout.
-    if (branch === null) {
-      yield* gitWorkflow.createWorktree(
-        { cwd, refName: "HEAD", path: worktreePath },
-        createWorktreeOptions,
-      );
-      return;
-    }
     const localBranchNames = yield* gitWorkflow.listLocalBranchNames(cwd);
     if (localBranchNames.includes(branch)) {
       yield* gitWorkflow.createWorktree(
@@ -371,6 +381,10 @@ export const makeRestoreMissingWorktree = Effect.fn("makeRestoreMissingWorktree"
         Effect.mapError((cause) => new WorktreeRecreateError({ worktreePath, branch, cause })),
       );
     } else {
+      // Storage cleanup keeps the branch. With none left, a new checkout would only borrow its name.
+      if (branch === null || !(yield* branchSurvives(project.workspaceRoot, branch))) {
+        return yield* new WorktreeRemovedError({ worktreePath, branch });
+      }
       yield* Effect.logWarning("recreating missing worktree", {
         threadId: thread.id,
         worktreePath,
@@ -402,6 +416,7 @@ export const makeRestoreMissingWorktree = Effect.fn("makeRestoreMissingWorktree"
 });
 
 type RestoreError =
+  | WorktreeRemovedError
   | WorktreeRecreateError
   | WorktreeRecreateNoBaseError
   | TaskFolders.TaskFolderCheckoutBlockedError;
