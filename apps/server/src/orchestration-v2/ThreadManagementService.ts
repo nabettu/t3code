@@ -12,6 +12,7 @@ import type {
 import {
   type ChatAttachment,
   CommandId,
+  isCompactionCommandMessage,
   isDelegatedAppThread,
   isListedThreadLineage,
   isOrchestrationV2WorkActive,
@@ -25,6 +26,7 @@ import {
   type ModelSelection,
   type OrchestrationV2Actor,
   type OrchestrationV2Command,
+  type OrchestrationV2AppThread,
   type OrchestrationV2GetTurnItemResult,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ConversationMessage,
@@ -820,7 +822,56 @@ const make = Effect.gen(function* () {
       Effect.andThen(orchestrator.getThreadSnapshotWindow(threadId, options)),
     );
 
-  const assertDispatchTargetEnabled = (command: OrchestrationV2ServerCommand) => {
+  const recoverRemovedWorkspaceForSend = Effect.fn(
+    "ThreadManagementService.recoverRemovedWorkspaceForSend",
+  )(function* (
+    command: Extract<OrchestrationV2ServerCommand, { type: "message.dispatch" }>,
+    thread: OrchestrationV2AppThread,
+  ) {
+    if (
+      command.dispatchMode.type !== "start_immediately" ||
+      isCompactionCommandMessage({ role: "user", ...command })
+    )
+      return;
+
+    if (
+      thread.worktreePath === null ||
+      thread.archivedAt !== null ||
+      thread.deletedAt !== null ||
+      thread.lineage.relationshipToParent === "subagent" ||
+      (yield* hasReceipt(command.commandId))
+    )
+      return;
+
+    const { runs } = yield* orchestrator.getThreadRecords(command.threadId, ["runs"], {
+      runStatuses: ACTIVE_RUN_STATUSES,
+    });
+    if (runs.length > 0) return;
+
+    yield* worktreeRestore.restore(thread).pipe(
+      // Other restore failures still surface through turn start's workspace recovery.
+      Effect.catchTags({
+        WorktreeRecreateError: () => Effect.void,
+        WorktreeRecreateNoBaseError: () => Effect.void,
+        TaskFolderCheckoutBlockedError: () => Effect.void,
+        WorktreeRemovedError: () =>
+          orchestrator.dispatch({
+            type: "thread.workspace.move",
+            commandId: CommandId.make(`${command.commandId}:leave-removed-worktree`),
+            threadId: thread.id,
+            projectId: thread.projectId,
+            worktreePath: null,
+            expectedProjectId: thread.projectId,
+            expectedWorktreePath: thread.worktreePath,
+          }),
+      }),
+    );
+  });
+
+  const prepareDispatch = (
+    command: OrchestrationV2ServerCommand,
+    recoverRemovedWorkspace: boolean,
+  ) => {
     switch (command.type) {
       case "thread.metadata.update":
         return command.continuation === undefined
@@ -841,7 +892,13 @@ const make = Effect.gen(function* () {
               projectId: projection.thread.projectId,
               commandId: command.commandId,
               instanceId: (command.modelSelection ?? projection.thread.modelSelection).instanceId,
-            }),
+            }).pipe(
+              Effect.andThen(
+                recoverRemovedWorkspace
+                  ? recoverRemovedWorkspaceForSend(command, projection.thread)
+                  : Effect.void,
+              ),
+            ),
           ),
         );
       case "delegated_task.request":
@@ -875,9 +932,12 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const dispatch: ThreadManagementServiceShape["dispatch"] = (command) =>
+  const dispatch = (
+    command: OrchestrationV2ServerCommand,
+    { recoverRemovedWorkspace = true } = {},
+  ) =>
     ensureCommandTranscripts(command).pipe(
-      Effect.andThen(assertDispatchTargetEnabled(command)),
+      Effect.andThen(prepareDispatch(command, recoverRemovedWorkspace)),
       Effect.andThen(orchestrator.dispatch(command)),
     );
 
@@ -1017,25 +1077,28 @@ const make = Effect.gen(function* () {
       );
     }
 
-    const dispatched = yield* dispatch({
-      type: "message.dispatch",
-      commandId: input.commandId,
-      threadId: input.threadId,
-      messageId: input.messageId,
-      ...(input.scheduledTaskId === undefined ? {} : { scheduledTaskId: input.scheduledTaskId }),
-      ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
-      ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
-      text: input.text,
-      attachments: input.attachments,
-      ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
-      ...(input.freshContext ? { freshContext: true } : {}),
-      ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
-      dispatchMode,
-      ...(mode === "auto" ? { deliveryIntent: "auto" } : {}),
-      ...(mode === "queue" ? { explicitQueue: true as const } : {}),
-      createdBy: input.createdBy,
-      creationSource: input.creationSource,
-    });
+    const dispatched = yield* dispatch(
+      {
+        type: "message.dispatch",
+        commandId: input.commandId,
+        threadId: input.threadId,
+        messageId: input.messageId,
+        ...(input.scheduledTaskId === undefined ? {} : { scheduledTaskId: input.scheduledTaskId }),
+        ...(input.senderThreadId === undefined ? {} : { senderThreadId: input.senderThreadId }),
+        ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
+        text: input.text,
+        attachments: input.attachments,
+        ...(input.modelSelection === undefined ? {} : { modelSelection: input.modelSelection }),
+        ...(input.freshContext ? { freshContext: true } : {}),
+        ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
+        dispatchMode,
+        ...(mode === "auto" ? { deliveryIntent: "auto" } : {}),
+        ...(mode === "queue" ? { explicitQueue: true as const } : {}),
+        createdBy: input.createdBy,
+        creationSource: input.creationSource,
+      },
+      { recoverRemovedWorkspace: false },
+    );
     const projection = yield* getProjectThreadRecords(input, ["runs", "messages", "turnItems"], {
       messageIds: [input.messageId],
       runForMessageId: input.messageId,

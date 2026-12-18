@@ -7,6 +7,7 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -101,6 +102,7 @@ import * as RuntimeLayer from "./runtimeLayer.ts";
 import { shellStreamItemFromThreadShell } from "./ShellStream.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "../project/ThreadWorkspaceService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -408,7 +410,7 @@ const layerTest = Layer.mergeAll(
   Layer.provide(McpProviderSessions.layer),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(layerCheckpointStoreTest),
-  Layer.provide(layerServerConfig),
+  Layer.provideMerge(layerServerConfig),
   Layer.provideMerge(ServerSettings.layerTest()),
   Layer.provide(layerTestProviderInstanceRegistry),
   Layer.provide(layerPlatformTest),
@@ -3016,6 +3018,95 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
 });
 
 it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
+  it.effect("resumes a normal client send after Git removes the worktree and branch", () =>
+    Effect.gen(function* () {
+      const { baseDir, worktreesDir } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projectId = ProjectId.make("removed-worktree-project");
+      const threadId = ThreadId.make("removed-worktree-thread");
+      const workspaceRoot = path.join(baseDir, "removed-worktree-project");
+      const worktreePath = path.join(worktreesDir, "removed-worktree-project", "follow-up");
+      const branch = "t3/follow-up";
+      const git = (args: ReadonlyArray<string>) =>
+        driver.execute({ operation: "test.removedWorktree", cwd: workspaceRoot, args });
+      yield* fs.makeDirectory(workspaceRoot);
+      yield* git(["init", "-b", "main"]);
+      yield* git([
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "base",
+      ]);
+      yield* git(["worktree", "add", "-b", branch, worktreePath]);
+      yield* seedProject({
+        projectId,
+        workspaceRoot,
+        title: "Removed worktree",
+        defaultModelSelection: modelSelection,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("removed-worktree-create"),
+        threadId,
+        projectId,
+        title: "Worktree thread",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch,
+        worktreePath,
+        createdBy: "user",
+        creationSource: "mobile",
+      });
+      yield* git(["worktree", "remove", worktreePath]);
+      yield* git(["branch", "-d", branch]);
+
+      const messageId = MessageId.make("removed-worktree-follow-up");
+      const send = ThreadMessageIntake.dispatchCommand(
+        {
+          type: "message.dispatch",
+          commandId: CommandId.make("removed-worktree-follow-up"),
+          threadId,
+          messageId,
+          text: "Continue the same conversation.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          deliveryIntent: "auto",
+          createdBy: "user",
+          creationSource: "mobile",
+        },
+        { managesProviders: true },
+      );
+      yield* send;
+      yield* send;
+
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      assert.isNull(projection.thread.worktreePath);
+      assert.isNull(projection.thread.branch);
+      assert.equal(projection.thread.projectId, projectId);
+      assert.equal(projection.checkpointScopes.at(-1)?.cwd, workspaceRoot);
+      assert.deepEqual(
+        projection.runs.map((run) => run.userMessageId),
+        [messageId],
+      );
+      assert.isFalse(yield* fs.exists(worktreePath));
+    }).pipe(
+      Effect.provide(
+        Layer.merge(DocumentText.layer, layerGitVcsDriverTest).pipe(
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+  );
+
   it.effect("deleting a thread deletes nested and archived subagent threads", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;

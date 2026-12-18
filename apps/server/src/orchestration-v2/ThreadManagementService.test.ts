@@ -228,7 +228,13 @@ it.effect.each([
     running: false,
     removed: true,
   },
-])("sendToThread with an unrecoverable missing worktree $label", ({ running, removed }) => {
+  {
+    label: "keeps an active client turn in its workspace",
+    running: true,
+    removed: true,
+    client: true,
+  },
+])("sending with an unrecoverable missing worktree $label", ({ running, removed, client }) => {
   const projectId = ProjectId.make(`project:worktree-gone:${running}:${removed}`);
   const threadId = ThreadId.make(`thread:worktree-gone:${running}:${removed}`);
   const layer = makeLayer({
@@ -255,7 +261,6 @@ it.effect.each([
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const eventSink = yield* EventSink.EventSinkV2;
     const threads = yield* ThreadManagementService.ThreadManagementService;
-
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make(`${threadId}:create`),
@@ -319,18 +324,34 @@ it.effect.each([
       });
     }
 
+    const message = {
+      threadId,
+      commandId: CommandId.make(`${threadId}:send`),
+      messageId: MessageId.make(`${threadId}:send`),
+      text: "Reply with ok.",
+      attachments: [],
+    };
     const result = yield* Effect.result(
-      threads.sendToThread({
-        projectId,
-        threadId,
-        commandId: CommandId.make(`${threadId}:send`),
-        messageId: MessageId.make(`${threadId}:send`),
-        text: "Reply with ok.",
-        attachments: [],
-        mode: "auto",
-        createdBy: "agent",
-        creationSource: "mcp",
-      }),
+      client
+        ? threads
+            .dispatch({
+              ...message,
+              type: "message.dispatch",
+              dispatchMode: { type: "start_immediately" },
+              deliveryIntent: "auto",
+              createdBy: "user",
+              creationSource: "mobile",
+            })
+            .pipe(Effect.asVoid)
+        : threads
+            .sendToThread({
+              ...message,
+              projectId,
+              mode: "auto",
+              createdBy: "agent",
+              creationSource: "mcp",
+            })
+            .pipe(Effect.asVoid),
     );
 
     if (running || removed) {
@@ -343,7 +364,7 @@ it.effect.each([
     }
     const { thread } = yield* orchestrator.getThreadProjection(threadId);
     expect([thread.worktreePath, thread.branch]).toEqual(
-      removed ? [null, null] : ["/worktrees/gone", "t3/gone"],
+      removed && !running ? [null, null] : ["/worktrees/gone", "t3/gone"],
     );
   }).pipe(Effect.provide(layer));
 });
