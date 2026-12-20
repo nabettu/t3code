@@ -240,7 +240,8 @@ export function WorkspaceNativeTabs(props: {
               !nativeEvent.hasTriggeredSpecialEffect
             )
               workspace.requestScrollToTop(tab);
-            if (tab) selectTab(tab);
+            // The folded Duo's rail stays beside a chat; pressing Chats there returns to its list.
+            if (tab) selectTab(tab, nativeEvent.isRepeated ? { list: true } : undefined);
           }}
         >
           {NATIVE_WORKSPACE_TAB_SLOTS.map((slot, index) => {
