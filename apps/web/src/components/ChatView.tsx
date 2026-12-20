@@ -2896,6 +2896,8 @@ export default function ChatView(props: ChatViewProps) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    onOpenTerminal:
+      activeProject !== null && canOperateTerminal ? addTerminalSurfaceStable : undefined,
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {

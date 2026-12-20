@@ -9,6 +9,7 @@ import {
   migratePersistedRightPanelState,
   pullRequestSurface,
   pullRequestSurfaceId,
+  rightPanelOpensToLauncher,
   withPullRequestUrlHost,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
@@ -402,6 +403,22 @@ describe("rightPanelStore", () => {
         { id: "diff", kind: "diff" },
       ],
     });
+  });
+
+  it("tells when opening the panel would land on the surface launcher", () => {
+    const store = useRightPanelStore.getState();
+    const panel = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(rightPanelOpensToLauncher(panel(), false)).toBe(true);
+    store.openThread(refA, ThreadId.make("child"));
+    store.close(refA);
+    expect(rightPanelOpensToLauncher(panel(), false)).toBe(false);
+    expect(rightPanelOpensToLauncher(panel(), true)).toBe(true);
+    store.open(refA, "diff");
+    store.close(refA);
+    expect(rightPanelOpensToLauncher(panel(), true)).toBe(false);
+    store.show(refA);
+    expect(rightPanelOpensToLauncher(panel(), false)).toBe(false);
   });
 
   it("opens a side chat or subagent once per thread, and never the panel's own thread", () => {

@@ -1788,6 +1788,14 @@ function isConversationSurface(surface: RightPanelSurface) {
   return surface.kind === "thread" || surface.kind === "linked-thread";
 }
 
+/** Whether showing this closed panel would land on the surface launcher instead of a tab. */
+export function rightPanelOpensToLauncher(state: ThreadRightPanelState, inPopout: boolean) {
+  if (state.isOpen) return false;
+  return (
+    state.activeSurfaceId === null || (inPopout && state.surfaces.every(isConversationSurface))
+  );
+}
+
 /**
  * A panel as a thread pop-out shows it: without the tabs that hold another conversation. A
  * pop-out has one conversation, and the stored tabs wait for the thread to return.

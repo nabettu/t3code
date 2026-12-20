@@ -31,6 +31,7 @@ import {
   selectThreadRightPanelState,
   type FileTabMode,
   type RightPanelSurface,
+  rightPanelOpensToLauncher,
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
@@ -81,6 +82,8 @@ interface RightPanelActionsInput {
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
   readonly onDiffPanelOpen: (() => void) | undefined;
+  /** When given, toggling an empty panel open starts a terminal instead of the launcher. */
+  readonly onOpenTerminal: (() => void) | undefined;
 }
 
 export function needsDeviceSetup(
@@ -121,6 +124,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    onOpenTerminal,
   } = input;
 
   // The window that shows this chat, whose panel and focus these actions move.
@@ -288,7 +292,13 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       closePreviewPanel();
       return;
     }
-    useRightPanelStore.getState().toggleVisibility(activeThreadRef, view !== window);
+    const { byThreadKey, toggleVisibility } = useRightPanelStore.getState();
+    const panel = selectThreadRightPanelState(byThreadKey, activeThreadRef);
+    if (onOpenTerminal && rightPanelOpensToLauncher(panel, view !== window)) {
+      onOpenTerminal();
+      return;
+    }
+    toggleVisibility(activeThreadRef, view !== window);
     dockFloatingPreviewInPanel(activeThreadRef);
     focusActivePanelTerminal(activeThreadRef);
   };
