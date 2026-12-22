@@ -1,5 +1,5 @@
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
-import type { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts";
 import { projectMonogram } from "@t3tools/shared/projectMonogram";
 
 export interface ProjectIdentity {
@@ -25,4 +25,16 @@ export function deriveProjectIdentity(projectName: string): ProjectIdentity {
     monogram: projectMonogram(projectName),
     color: projectColor(projectName),
   };
+}
+
+/** The colour that marks a project's rows: its icon's own colour, else one from its name. */
+export function projectAccentColor(project: {
+  readonly title: string;
+  readonly projectIcon?: ProjectIconOverride | null | undefined;
+}): ProjectIconColor {
+  const icon = project.projectIcon;
+  if (icon && "color" in icon) return icon.color;
+  const color = projectColor(project.title);
+  // Gray reads as no colour at all on a thin bar.
+  return color === "gray" ? "teal" : color;
 }

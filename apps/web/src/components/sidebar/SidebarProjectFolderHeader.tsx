@@ -10,11 +10,14 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { projectIconColorClassName } from "../../projectIconColors";
+import { projectAccentColor } from "../../projectIdentity";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SidebarProjectColorBar } from "./SidebarProjectColorBar";
 
 const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
 
@@ -87,12 +90,16 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         })),
       )
     : null;
+  const accentColor = projectAccentColor(group);
+  // Images and monograms fill the tile themselves; a bare glyph needs one behind it.
+  const glyphIcon = group.projectIcon?.kind === "lucide" || group.projectIcon?.kind === "emoji";
   const hasCount = collapsed && hiddenThreads.length > 0;
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 list-none first:mt-0"
+      className="group/project-folder relative mt-2 list-none ps-1.5 first:mt-0"
     >
+      <SidebarProjectColorBar color={accentColor} />
       <button
         type="button"
         data-sidebar-row={rowId}
@@ -135,13 +142,25 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             contextMenuSourceOf(event),
           );
         }}
-        className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
+        className="flex h-10 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
       >
-        <ProjectFavicon
-          project={group}
-          fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
-          className="pointer-events-none size-4 shrink-0"
-        />
+        <span
+          className={cn(
+            "pointer-events-none flex size-7 shrink-0 items-center justify-center rounded-[25%]",
+            glyphIcon && projectIconColorClassName(accentColor),
+          )}
+          style={
+            glyphIcon
+              ? { backgroundColor: "color-mix(in srgb, currentColor 14%, transparent)" }
+              : undefined
+          }
+        >
+          <ProjectFavicon
+            project={group}
+            fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
+            className={glyphIcon ? "size-4.5" : "size-7"}
+          />
+        </span>
         <span
           className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90"
           dir={textDirection(group.displayName)}
