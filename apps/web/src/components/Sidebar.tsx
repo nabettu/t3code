@@ -204,6 +204,7 @@ import { popOutThread } from "../threadPopoutActions";
 import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
+  sinkWorkingFolders,
   sidebarFolderExpansionKeys,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
@@ -438,6 +439,8 @@ interface SidebarThreadPartitionInput {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly workingShelfEnabled: boolean;
+  /** Tracks who works, with the exit grace, for the shelf or for sinking folders. */
+  readonly trackWorking: boolean;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
   // Snooze wakes, the queued-turn grace and the Working shelf's exit grace depend
@@ -507,9 +510,9 @@ function useSidebarThreads(input: {
     keepEmptyFolders: keepEmpty,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
-  // Folders already separate the work, so boring mode has no Working shelf.
-  const workingShelfEnabled =
-    useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+  // Boring mode has no Working shelf; folders with only working threads sink to the bottom instead.
+  const trackWorking = useClientSettings((s) => s.sidebarWorkingShelfEnabled);
+  const workingShelfEnabled = trackWorking && folderGroups === null;
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -556,6 +559,7 @@ function useSidebarThreads(input: {
     connectedEnvironmentIds,
     optimisticDrop,
     workingShelfEnabled,
+    trackWorking,
     sortActiveBySend: folderGroups !== null,
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
@@ -598,7 +602,10 @@ function useSidebarThreads(input: {
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+      : sinkWorkingFolders(
+          groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty),
+          (thread) => trackWorking && partition.isWorking(thread),
+        ).map((folder) => {
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -611,6 +618,7 @@ function useSidebarThreads(input: {
           const listsAll = showAll || hidden.length === 0;
           return {
             group: folder.group,
+            sunk: folder.sunk,
             collapsed,
             threads: listsAll
               ? folder.threads
@@ -712,10 +720,11 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     serverConfigs,
     optimisticDrop,
     workingShelfEnabled,
+    trackWorking,
     sortActiveBySend,
   } = input;
   const preciseNow = new Date().toISOString();
-  const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
+  const inboxObservation = inboxReturns.observe(trackWorking ? threads : null);
   // Availability gates dragging only; sorting stays consistent across clients.
   const partition = partitionThreadList({
     threads,
@@ -802,6 +811,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     visibleThreads: partition.visibleThreads,
     snoozeNow: preciseNow,
     inboxReturnAt: inboxObservation.returnedAt,
+    isWorking: inboxObservation.isWorking,
   };
 }
 
@@ -2332,6 +2342,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
+  const firstSunkFolder = projectFolders?.find((folder) => folder.sunk);
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
   const canShowEmptyState =
     !isSearchingThreads &&
@@ -4057,6 +4068,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         for (const folder of projectFolders) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
+                          // Takes the free space, so sunk folders sit on the shelves below.
+                          if (folder === firstSunkFolder) {
+                            items.push(
+                              <li key="sunk-folders" aria-hidden className="mt-auto list-none" />,
+                            );
+                          }
                           items.push(
                             <SidebarProjectFolderHeader
                               key={`project-folder:${folder.group.projectKey}`}
@@ -4171,7 +4188,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className={cn(
+                                workingThreads.length === 0 && !firstSunkFolder && "mt-auto",
+                              )}
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4187,7 +4206,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="settled-shelf-header"
                               marker="settled-header"
                               className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
+                                workingThreads.length + snoozedThreads.length === 0 &&
+                                  !firstSunkFolder &&
+                                  "mt-auto",
                               )}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}

@@ -1213,6 +1213,23 @@ export function groupSidebarThreadsByProject<
   return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
 }
 
+/** Moves folders with nothing but working threads below the rest. Pinned projects stay put. */
+export function sinkWorkingFolders<
+  TFolder extends {
+    readonly group: { readonly pinned?: boolean | undefined };
+    readonly threads: readonly unknown[];
+  },
+>(
+  folders: readonly TFolder[],
+  isWorking: (thread: TFolder["threads"][number]) => boolean,
+): Array<TFolder & { readonly sunk: boolean }> {
+  const marked = folders.map((folder) => ({
+    ...folder,
+    sunk: !folder.group.pinned && folder.threads.length > 0 && folder.threads.every(isWorking),
+  }));
+  return [...marked.filter((folder) => !folder.sunk), ...marked.filter((folder) => folder.sunk)];
+}
+
 export type SidebarV2TopStatusKind =
   | "approval"
   | "done"

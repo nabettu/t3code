@@ -32,6 +32,7 @@ import {
   type SidebarSection,
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
+  sinkWorkingFolders,
   threadGroupDestinations,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
@@ -1066,6 +1067,39 @@ describe("groupSidebarThreadsByProject", () => {
     expect(summarize((group) => group.projectKey === "fleet")).toEqual([
       { projectKey: "t3code", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
+    ]);
+  });
+});
+
+describe("sinkWorkingFolders", () => {
+  const folder = (key: string, threads: readonly boolean[], pinned = false) => ({
+    key,
+    group: { pinned },
+    threads: threads.map((working) => ({ working })),
+  });
+  const order = (folders: ReturnType<typeof folder>[]) =>
+    sinkWorkingFolders(folders, (thread) => thread.working).map((entry) => [entry.key, entry.sunk]);
+
+  it("moves folders whose threads all work below the rest, in order", () => {
+    expect(
+      order([
+        folder("busy-a", [true, true]),
+        folder("mixed", [true, false]),
+        folder("busy-b", [true]),
+        folder("idle", [false]),
+      ]),
+    ).toEqual([
+      ["mixed", false],
+      ["idle", false],
+      ["busy-a", true],
+      ["busy-b", true],
+    ]);
+  });
+
+  it("leaves pinned and empty folders in place", () => {
+    expect(order([folder("pinned", [true], true), folder("empty", [])])).toEqual([
+      ["pinned", false],
+      ["empty", false],
     ]);
   });
 });
