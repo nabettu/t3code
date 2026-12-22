@@ -99,7 +99,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       data-testid="sidebar-project-folder"
       className="group/project-folder relative mt-2 list-none ps-1.5 first:mt-0"
     >
-      <SidebarProjectColorBar color={accentColor} />
+      <SidebarProjectColorBar group={group} />
       <button
         type="button"
         data-sidebar-row={rowId}

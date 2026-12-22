@@ -36,7 +36,6 @@ import {
   type ContextMenuSource,
   type EnvironmentId,
   type EnvironmentMachineKind,
-  type ProjectIconColor,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 
@@ -135,6 +134,7 @@ import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { SidebarProjectColorBar } from "./SidebarProjectColorBar";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
@@ -750,8 +750,8 @@ type SidebarThreadRowProps = {
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
-  /** Folder rows: the colour bar they share with their project's folder. */
-  folderColor?: ProjectIconColor | undefined;
+  /** Folder rows: the project whose colour bar they share. */
+  folderGroup?: SidebarProjectSnapshot | undefined;
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -1820,10 +1820,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
           outline && "relative",
-          props.folderColor && "relative ps-1.5",
+          props.folderGroup && "relative ps-1.5",
         )}
       >
-        {props.folderColor ? <SidebarProjectColorBar color={props.folderColor} /> : null}
+        {props.folderGroup ? <SidebarProjectColorBar group={props.folderGroup} /> : null}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
