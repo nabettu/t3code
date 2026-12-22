@@ -78,8 +78,15 @@ export function dominantLogoColor(rgba: Uint8ClampedArray): LogoColor | null {
   };
 }
 
+/** A logo without colour gets the gray of the palette's own gray bar. */
+export function logoColorCss(color: LogoColor | null): string {
+  return color
+    ? `hsl(${color.hue} ${color.saturation}% ${color.lightness}%)`
+    : "var(--color-gray-500)";
+}
+
 /** Rejects when the image cannot load or its host does not let the page read its pixels. */
-export async function readLogoColor(src: string): Promise<string | null> {
+export async function readLogoColor(src: string): Promise<string> {
   const image = new Image();
   image.crossOrigin = "anonymous";
   image.src = src;
@@ -88,8 +95,7 @@ export async function readLogoColor(src: string): Promise<string | null> {
   canvas.width = SAMPLE_SIZE;
   canvas.height = SAMPLE_SIZE;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
+  if (!context) throw new Error("Canvas is unavailable.");
   context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
-  const color = dominantLogoColor(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data);
-  return color && `hsl(${color.hue} ${color.saturation}% ${color.lightness}%)`;
+  return logoColorCss(dominantLogoColor(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data));
 }
