@@ -1328,6 +1328,49 @@ describe("Working section beta", () => {
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
   });
+
+  it("sinks project folders whose threads all work below the rest", () => {
+    const inProject = (id: string, project: string, working: boolean) =>
+      makeThread({
+        id: ThreadId.make(id),
+        title: id,
+        projectId: ProjectId.make(project),
+        runtime: working ? running : null,
+      });
+    const group = (key: string, pinned = false) => ({
+      key,
+      pinned,
+      memberProjectRefs: [{ environmentId, projectId: ProjectId.make(key) }],
+      keepEmpty: pinned,
+    });
+    const layout = build({
+      threads: [
+        inProject("busy-1", "busy", true),
+        inProject("mixed-1", "mixed", true),
+        inProject("mixed-2", "mixed", false),
+        inProject("pinned-1", "pinned", true),
+      ],
+      projectFolders: {
+        groups: [group("busy"), group("empty", true), group("mixed"), group("pinned", true)],
+        collapsedKeys: new Set(["busy"]),
+        showAllKeys: new Set(),
+      },
+      isWorking: (thread) => thread.runtime !== null,
+    });
+    const rows = buildThreadListV2ListItems({ ...layout, pendingTasks: [], snoozeLabelNow: NOW });
+    expect(
+      rows.flatMap((row) => (row.type === "v2-project-folder" ? [[row.folderKey, row.sunk]] : [])),
+    ).toEqual([
+      ["empty", false],
+      ["mixed", false],
+      ["pinned", false],
+      ["busy", true],
+    ]);
+    // A folder row keeps its time beside the title while its status shows on the next line.
+    expect(
+      rows.flatMap((row) => (row.type === "v2-thread" && row.timeLabel === "" ? [row.key] : [])),
+    ).toEqual([]);
+  });
 });
 
 describe("thread list search filtering and multi-environment metadata", () => {

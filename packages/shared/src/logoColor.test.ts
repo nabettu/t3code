@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { dominantLogoColor, logoColorCss } from "./logoColor";
+import { dominantLogoColor, logoColorCss } from "./logoColor.ts";
 
 type Rgba = readonly [number, number, number, number];
 const pixels = (...runs: ReadonlyArray<readonly [count: number, color: Rgba]>) =>
@@ -43,9 +43,7 @@ describe("dominantLogoColor", () => {
 
 describe("logoColorCss", () => {
   it("is gray for a logo without colour", () => {
-    expect(logoColorCss(dominantLogoColor(pixels([50, WHITE], [50, BLACK])))).toBe(
-      "var(--color-gray-500)",
-    );
-    expect(logoColorCss(dominantLogoColor(pixels([10, ORANGE])))).toBe("hsl(35 95% 50%)");
+    expect(logoColorCss(dominantLogoColor(pixels([50, WHITE], [50, BLACK])), "gray")).toBe("gray");
+    expect(logoColorCss(dominantLogoColor(pixels([10, ORANGE])), "gray")).toBe("hsl(35, 95%, 50%)");
   });
 });

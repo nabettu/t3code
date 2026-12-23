@@ -205,9 +205,8 @@ export function useThreadListV2(input: {
     threadListInboxReturns.getSnapshot,
   );
   const inbox = useMemo(
-    () =>
-      observeInbox(workingShelfEnabled && projectFolders === null ? threads : null, inboxVersion),
-    [threads, workingShelfEnabled, projectFolders, inboxVersion],
+    () => observeInbox(workingShelfEnabled ? threads : null, inboxVersion),
+    [threads, workingShelfEnabled, inboxVersion],
   );
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
@@ -463,6 +462,17 @@ export function useThreadListProjectFolders(input: {
     const scopes = filterScope !== null ? [filterScope] : projectScopes;
     return new Map(scopes.map((scope) => [scope.key, scope] as const));
   }, [enabled, projectScopes, filterScope]);
+  const scopeByProjectKey = useMemo(
+    () =>
+      new Map(
+        [...scopeByKey.values()].flatMap((scope) =>
+          scope.projectRefs.map(
+            (ref) => [scopedProjectKey(ref.environmentId, ref.projectId), scope] as const,
+          ),
+        ),
+      ),
+    [scopeByKey],
+  );
   const projectFolders = useMemo((): ThreadListV2ProjectFolders | null => {
     if (!enabled) return null;
     const scopes = buildBoringProjectFolderScopes({ projectScopes, threads, filterScope });
@@ -488,6 +498,7 @@ export function useThreadListProjectFolders(input: {
   return {
     projectFolders,
     scopeByKey,
+    scopeByProjectKey,
     preferredProjectKey: preferredProjectRef
       ? scopedProjectKey(preferredProjectRef.environmentId, preferredProjectRef.projectId)
       : null,

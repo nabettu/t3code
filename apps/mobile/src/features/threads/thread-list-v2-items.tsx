@@ -84,6 +84,8 @@ import type {
   ThreadListV2Variant,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { HomeProjectScope } from "../home/homeThreadList";
+import { projectIconColorClassNames } from "../../lib/projectIcon";
+import { projectBarColorAtom } from "../../state/projectBarColor";
 import {
   ProviderIcon,
   ProviderInstanceIcon,
@@ -590,7 +592,7 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
             ? gt`${{ project: scope.title }}, working`
             : scope.title;
   return (
-    <View className={cn("mt-2 flex-row items-center", sidebarPane ? "pl-3 pr-1" : "pl-5 pr-3")}>
+    <View className={cn("flex-row items-center", sidebarPane ? "pl-2 pr-1" : "pl-5 pr-3")}>
       <Pressable
         accessibilityLabel={folderLabel}
         accessibilityRole="button"
@@ -604,14 +606,14 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
           environmentId={project.environmentId}
           faviconPath={project.faviconPath}
           projectIcon={project.projectIcon}
-          size={20}
+          size={28}
           projectTitle={project.title}
           workspaceRoot={project.workspaceRoot}
           fallbackProjects={groupIconFallbacks(scope.projects, project)}
         />
         <Text
           className={cn(
-            "min-w-0 flex-1 text-base font-t3-medium",
+            "min-w-0 flex-1 text-sm font-t3-medium",
             sidebarPane ? "text-drawer-foreground" : "text-foreground",
           )}
           numberOfLines={1}
@@ -907,7 +909,9 @@ const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolder
       onPress={() => props.onPress(props.folderKey)}
       className={cn(
         "min-h-9 flex-row items-center gap-2",
-        sidebarPane ? "pl-[38px] pr-3" : "pl-[45px] pr-5",
+        sidebarPane
+          ? THREAD_LIST_V2_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
+          : THREAD_LIST_V2_FOLDER_ROW_CONTENT_CLASS_NAME,
       )}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -932,6 +936,43 @@ const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolder
   );
 });
 
+function ProjectFolderColorBar(props: {
+  readonly scope: HomeProjectScope;
+  readonly className: string;
+}) {
+  const color = useAtomValue(projectBarColorAtom(props.scope));
+  return (
+    <View
+      pointerEvents="none"
+      className={cn(
+        "absolute w-[3px] rounded-full",
+        props.className,
+        color.kind === "palette" && projectIconColorClassNames(color.color).swatch,
+      )}
+      style={color.kind === "logo" ? { backgroundColor: color.css } : undefined}
+    />
+  );
+}
+
+/** Marks a folder's header and rows with their project's colour. Without a scope, adds nothing. */
+export function ThreadListV2ProjectFolderEdge(props: {
+  readonly scope: HomeProjectScope | undefined;
+  readonly pane: "screen" | "sidebar";
+  readonly heading?: boolean;
+  readonly children: ReactNode;
+}) {
+  if (props.scope === undefined) return props.children;
+  return (
+    <View className={cn(props.heading && "mt-2", props.pane === "sidebar" && "pl-1.5")}>
+      {props.children}
+      <ProjectFolderColorBar
+        scope={props.scope}
+        className={cn("bottom-1 top-1", props.pane === "sidebar" ? "left-0" : "left-2")}
+      />
+    </View>
+  );
+}
+
 export function renderThreadListV2ProjectFolderRow(input: {
   readonly item: ThreadListV2ProjectFolderListItem | ThreadListV2ProjectFolderMoreListItem;
   readonly scopeByKey: ReadonlyMap<string, HomeProjectScope>;
@@ -941,31 +982,35 @@ export function renderThreadListV2ProjectFolderRow(input: {
   readonly onToggleShowAll: (folderKey: string) => void;
   readonly pane: "screen" | "sidebar";
 }) {
+  const scope = input.scopeByKey.get(input.item.folderKey);
   if (input.item.type === "v2-project-folder-more") {
     return (
-      <ThreadListV2ProjectFolderMoreRow
-        folderKey={input.item.folderKey}
-        hiddenCount={input.item.hiddenCount}
-        onPress={input.onToggleShowAll}
-        pane={input.pane}
-      />
+      <ThreadListV2ProjectFolderEdge scope={scope} pane={input.pane}>
+        <ThreadListV2ProjectFolderMoreRow
+          folderKey={input.item.folderKey}
+          hiddenCount={input.item.hiddenCount}
+          onPress={input.onToggleShowAll}
+          pane={input.pane}
+        />
+      </ThreadListV2ProjectFolderEdge>
     );
   }
-  const scope = input.scopeByKey.get(input.item.folderKey);
   if (scope === undefined) return null;
   const targetProject = input.resolveNewThreadProject(scope);
   return (
-    <ThreadListV2ProjectFolderHeader
-      scope={scope}
-      collapsed={input.item.collapsed}
-      hiddenCount={input.item.hiddenCount}
-      dot={input.item.dot}
-      disabled={input.item.disabled}
-      onToggle={input.onToggle}
-      targetProject={targetProject}
-      onNewThreadInProject={input.onNewThreadInProject}
-      pane={input.pane}
-    />
+    <ThreadListV2ProjectFolderEdge scope={scope} pane={input.pane} heading>
+      <ThreadListV2ProjectFolderHeader
+        scope={scope}
+        collapsed={input.item.collapsed}
+        hiddenCount={input.item.hiddenCount}
+        dot={input.item.dot}
+        disabled={input.item.disabled}
+        onToggle={input.onToggle}
+        targetProject={targetProject}
+        onNewThreadInProject={input.onNewThreadInProject}
+        pane={input.pane}
+      />
+    </ThreadListV2ProjectFolderEdge>
   );
 }
 
@@ -1557,7 +1602,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   );
   const rowAccessibilityLabel = [
     baseAccessibilityLabel,
-    progress && variant === "card" ? `${progressPercentLabel(progress)} done` : null,
+    progress && variant !== "slim" ? `${progressPercentLabel(progress)} done` : null,
     hostPressure?.title ?? null,
   ]
     .filter((part) => part !== null)
@@ -2292,6 +2337,27 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       }}
     />
   ) : undefined;
+  const progressNode = progress ? (
+    <View className="flex-row items-center gap-2">
+      <SymbolView
+        name="list.bullet.indent"
+        size={12}
+        tintColorClassName={
+          selected
+            ? selectedThreadRowColors.iconTintClassName
+            : rowAppearance.mutedIconTintClassName
+        }
+        type="monochrome"
+      />
+      <Text className={cn("font-mono text-xs tabular-nums", rowItemContent.tone.text)}>
+        {progressPercentLabel(progress)}
+      </Text>
+      <ProgressBar shares={progress.shares} className="w-10" />
+      {progress.blocked.length > 0 ? (
+        <Text className="text-xs text-danger-foreground">{progress.blocked.length} blocked</Text>
+      ) : null}
+    </View>
+  ) : null;
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
@@ -2347,29 +2413,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                 selected={selected}
               />
             ) : null}
-            {progress ? (
-              <View className="flex-row items-center gap-2">
-                <SymbolView
-                  name="list.bullet.indent"
-                  size={12}
-                  tintColorClassName={
-                    selected
-                      ? selectedThreadRowColors.iconTintClassName
-                      : rowAppearance.mutedIconTintClassName
-                  }
-                  type="monochrome"
-                />
-                <Text className={cn("font-mono text-xs tabular-nums", rowItemContent.tone.text)}>
-                  {progressPercentLabel(progress)}
-                </Text>
-                <ProgressBar shares={progress.shares} className="w-10" />
-                {progress.blocked.length > 0 ? (
-                  <Text className="text-xs text-danger-foreground">
-                    {progress.blocked.length} blocked
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
+            {progressNode}
           </>
         ) : null
       }
@@ -2472,6 +2516,70 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? { ...rowAppearance.style, backgroundColor: theme["--color-thread-hover"] }
       : rowAppearance.style;
 
+  // Beside a folder row's title; a slim row centres it on both of its lines.
+  const slimTrailing = (
+    <>
+      {pinnedRow ? (
+        <SymbolView
+          name="pin"
+          size={11}
+          tintColorClassName={
+            selected
+              ? selectedThreadRowColors.mutedIconTintClassName
+              : rowAppearance.mutedIconTintClassName
+          }
+          type="monochrome"
+        />
+      ) : null}
+      {hostPressure ? (
+        <ThreadHostPressureIcon
+          note={hostPressure}
+          tintColorClassName={
+            selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
+          }
+        />
+      ) : null}
+      {showsSlimIssues
+        ? threadRowItemNode({ id: "issues", form: null, key: "issues" }, rowItemContent)
+        : null}
+      {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
+      {!pendingSync && snoozedRow && snoozeWakeLabelText !== undefined ? (
+        <View className="flex-row items-center gap-1">
+          <SymbolView
+            name="alarm"
+            size={12}
+            tintColorClassName={
+              selected
+                ? selectedThreadRowColors.mutedIconTintClassName
+                : "accent-adaptive-sky-600-400"
+            }
+            type="monochrome"
+          />
+          <Text
+            className={cn(
+              "font-mono text-sm tabular-nums",
+              selected
+                ? selectedThreadRowColors.mutedForegroundClassName
+                : "text-adaptive-sky-600-400",
+            )}
+          >
+            {snoozeWakeLabelText}
+          </Text>
+        </View>
+      ) : (
+        <Text
+          className={cn(
+            inFolder ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
+            selected
+              ? selectedThreadRowColors.mutedForegroundClassName
+              : rowAppearance.tertiaryForegroundClassName,
+          )}
+        >
+          {inFolder ? props.timeLabel : timeLabel}
+        </Text>
+      )}
+    </>
+  );
   // Without a swipeable, Pressable treats a drag across the row as a tap.
   const pressStartX = useRef<number | null>(null);
   const rowPress = (close: () => void) => ({
@@ -2612,17 +2720,26 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             </View>
           ) : null}
           <View className="min-w-0 flex-1">
-            <Text
-              className={cn(
-                "text-base",
-                inFolder && !recede && "font-t3-medium",
-                inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
-                (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
-              )}
-              numberOfLines={1}
-            >
-              {thread.title}
-            </Text>
+            <View className="flex-row items-center gap-2">
+              <Text
+                className={cn(
+                  "min-w-0 flex-1 text-base",
+                  inFolder && !recede && "font-t3-medium",
+                  inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
+                  (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
+                )}
+                numberOfLines={1}
+              >
+                {thread.title}
+              </Text>
+              {inFolder ? slimTrailing : null}
+            </View>
+            {inFolder && (statusNode || progressNode) ? (
+              <View className={cn("mt-0.5 flex-row items-center gap-3", fadeCard && "opacity-55")}>
+                {statusNode}
+                {progressNode}
+              </View>
+            ) : null}
             {!inFolder && providerNameLabel ? (
               <Text
                 className={cn(
@@ -2646,71 +2763,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               />
             ) : null}
           </View>
-          {pinnedRow ? (
-            <SymbolView
-              name="pin"
-              size={11}
-              tintColorClassName={
-                selected
-                  ? selectedThreadRowColors.mutedIconTintClassName
-                  : rowAppearance.mutedIconTintClassName
-              }
-              type="monochrome"
-            />
-          ) : null}
-          {hostPressure ? (
-            <ThreadHostPressureIcon
-              note={hostPressure}
-              tintColorClassName={
-                selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
-              }
-            />
-          ) : null}
-          {showsSlimIssues
-            ? threadRowItemNode({ id: "issues", form: null, key: "issues" }, rowItemContent)
-            : null}
-          {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          {inFolder && statusNode ? (
-            fadeCard ? (
-              <View className="opacity-55">{statusNode}</View>
-            ) : (
-              statusNode
-            )
-          ) : !pendingSync && snoozedRow && snoozeWakeLabelText !== undefined ? (
-            <View className="flex-row items-center gap-1">
-              <SymbolView
-                name="alarm"
-                size={12}
-                tintColorClassName={
-                  selected
-                    ? selectedThreadRowColors.mutedIconTintClassName
-                    : "accent-adaptive-sky-600-400"
-                }
-                type="monochrome"
-              />
-              <Text
-                className={cn(
-                  "font-mono text-sm tabular-nums",
-                  selected
-                    ? selectedThreadRowColors.mutedForegroundClassName
-                    : "text-adaptive-sky-600-400",
-                )}
-              >
-                {snoozeWakeLabelText}
-              </Text>
-            </View>
-          ) : (
-            <Text
-              className={cn(
-                inFolder ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
-                selected
-                  ? selectedThreadRowColors.mutedForegroundClassName
-                  : rowAppearance.tertiaryForegroundClassName,
-              )}
-            >
-              {timeLabel}
-            </Text>
-          )}
+          {inFolder ? null : slimTrailing}
         </View>
       </RowPressable>
     );

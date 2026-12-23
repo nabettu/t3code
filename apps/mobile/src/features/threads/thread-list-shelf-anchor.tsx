@@ -21,19 +21,25 @@ const SHELF_SPACER_ITEM: ThreadListV2ShelfSpacerItem = {
   key: THREAD_LIST_SHELF_SPACER_KEY,
 };
 
-function isShelfHeaderItem(item: { readonly type: string }): boolean {
+interface AnchorableItem {
+  readonly type: string;
+  readonly sunk?: boolean;
+}
+
+function isBottomItem(item: AnchorableItem): boolean {
   return (
+    item.sunk === true ||
     item.type === "v2-working-shelf" ||
     item.type === "v2-snoozed-shelf" ||
     item.type === "v2-settled-shelf"
   );
 }
 
-/** Places a single anchor spacer right before the first shelf header so shelves sit at the bottom when content is short. */
-export function insertThreadListShelfSpacer<T extends { readonly type: string }>(
+/** Places a single anchor spacer right before the first sunk folder or shelf header so they sit at the bottom when content is short. */
+export function insertThreadListShelfSpacer<T extends AnchorableItem>(
   items: ReadonlyArray<T>,
 ): ReadonlyArray<T | ThreadListV2ShelfSpacerItem> {
-  const firstShelfIndex = items.findIndex(isShelfHeaderItem);
+  const firstShelfIndex = items.findIndex(isBottomItem);
   if (firstShelfIndex < 0) return items;
   return [...items.slice(0, firstShelfIndex), SHELF_SPACER_ITEM, ...items.slice(firstShelfIndex)];
 }

@@ -22,7 +22,10 @@ import {
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
-import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  createInboxReturnTracker,
+  isThreadWorking,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import {
   buildProjectFolderSections,
   createMemoizedSettledThreadSorter,
@@ -515,7 +518,7 @@ function resolveThreadListV2ItemTimeLabel(
   const { thread, variant, snoozed } = item;
   if (showSnoozeWakeLabel) return "";
   if (
-    variant !== "slim" &&
+    variant === "card" &&
     (resolveThreadListV2RowStatus(thread) !== "ready" ||
       item.wokeAt !== null ||
       hasUnseenCompletion(thread))
@@ -878,6 +881,8 @@ export function buildThreadListV2Items(input: {
           activeThreads: orderedActive,
           startIndex: items.length,
           selectedThreadKey,
+          isWorking:
+            input.workingShelfEnabled === true ? (input.isWorking ?? isThreadWorking) : undefined,
         });
   if (builtFolders) {
     push("active", builtFolders.visibleThreads, {

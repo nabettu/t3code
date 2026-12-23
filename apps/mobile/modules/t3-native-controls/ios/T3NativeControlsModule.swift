@@ -59,6 +59,10 @@ public final class T3NativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    AsyncFunction("readImagePixels") { (image: SharedRef<UIImage>, size: Int) in
+      try T3ImagePixels.rgba(of: image.ref, size: size)
+    }
+
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }
 
     AsyncFunction("dpopKeyMatches") { (privateKey: Data, publicKey: Data) in

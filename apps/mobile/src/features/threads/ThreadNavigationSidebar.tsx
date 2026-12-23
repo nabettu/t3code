@@ -86,6 +86,7 @@ import { WorkspaceSidebarColumn } from "../layout/workspace/WorkspaceSidebarColu
 import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import {
   renderThreadListV2ProjectFolderRow,
+  ThreadListV2ProjectFolderEdge,
   ThreadListV2GroupHeader,
   ThreadListV2PendingRow,
   ThreadListV2Row,
@@ -345,6 +346,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const {
     projectFolders,
     scopeByKey: folderScopeByKey,
+    scopeByProjectKey: folderScopeByProjectKey,
     preferredProjectKey: preferredFolderProjectKey,
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
@@ -600,94 +602,108 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         const rowPermissions =
           rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
         return (
-          <ThreadListV2Row
-            threadSwipes={threadSwipes}
-            rowLayout={rowLayout}
-            selectionMode={selectionMode}
-            multiSelected={selectedThreadKeys.has(threadKey)}
-            onStartMultiSelect={startSelection}
-            onToggleMultiSelect={toggleSelection}
-            onNewThreadOnBranch={props.onNewThreadOnBranch}
-            thread={thread}
-            variant={item.item.variant}
-            outline={item.item.outline}
-            groupEnd={item.item.groupEnd}
-            groupActive={item.item.groupActive}
-            canGroupThreads={rowPermissions.canGroupThreads}
-            threadGroups={listedThreadGroups}
-            hasQueuedMessages={item.hasQueuedMessages}
-            snoozed={item.item.snoozed}
-            pinned={item.item.pinned}
-            wokeAt={item.item.wokeAt}
-            snoozePresetMinute={item.snoozePresetMinute}
-            resolvedSnoozePresets={
-              item.snoozePresetMinute === undefined
-                ? undefined
-                : resolvedSnoozePresets.get(thread.environmentId)
-            }
-            snoozeWakeLabelText={item.snoozeWakeLabelText}
-            timeLabel={item.timeLabel}
-            project={projectByKey.get(scopeKey) ?? null}
-            projectIconFallbacks={projectIconFallbacksByKey.get(scopeKey)}
-            providerInstance={resolveProviderInstance(thread)}
-            providers={providersByEnvironmentId.get(thread.environmentId)}
-            environmentLabel={
-              environmentLabelsById.size > 1
-                ? (environmentLabelsById.get(thread.environmentId) ?? null)
-                : null
-            }
-            environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
-            searchMatch={
-              // Only rows listed for their messages show one and open at it.
-              contentOnlyThreadKeys.has(
-                threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-              )
-                ? threadSearchMatchByKey.get(
-                    threadSearchMatchKey({
-                      environmentId: thread.environmentId,
-                      threadId: thread.id,
-                    }),
+          <ThreadListV2ProjectFolderEdge
+            scope={
+              item.item.variant === "folder"
+                ? folderScopeByProjectKey.get(
+                    scopedProjectKey(thread.environmentId, thread.projectId),
                   )
                 : undefined
             }
-            searchQuery={threadSearch.query}
-            pane="sidebar"
-            selected={
-              !activeNewTask &&
-              scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey
-            }
-            fullSwipeWidth={props.width - 20}
-            onSelectThread={handleSelectThread}
-            onOpenThreadPullRequests={handleOpenThreadPullRequests}
-            onDeleteThread={confirmDeleteThread}
-            onArchiveThread={archiveThread}
-            onRenameThread={renameThread}
-            onRegenerateThreadTitle={regenerateThreadTitle}
-            titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
-            canOperateThread={rowPermissions.canOperateThread}
-            triageOnly={rowPermissions.triageOnly}
-            canShareWithGuest={rowPermissions.canShareWithGuest}
-            canMoveThreads={rowPermissions.canMoveThreads}
-            settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
-            onSettleThread={settleThread}
-            snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
-            snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
-            pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
-            autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
-            reorderSupported={item.reorderSupported}
-            canMoveUp={item.canMoveUp}
-            canMoveDown={item.canMoveDown}
-            onSnoozeThread={snoozeThread}
-            onUnsnoozeThread={unsnoozeThread}
-            onUnsettleThread={unsettleThread}
-            onPinThread={pinThread}
-            onUnpinThread={unpinThread}
-            onSetThreadAutoSettle={setThreadAutoSettle}
-            onMoveThread={moveThread}
-            onSwipeableClose={handleSwipeableClose}
-            onSwipeableWillOpen={handleSwipeableWillOpen}
-            simultaneousSwipeGesture={sidebarScrollGesture}
-          />
+            pane={"sidebar"}
+          >
+            <ThreadListV2Row
+              threadSwipes={threadSwipes}
+              rowLayout={rowLayout}
+              selectionMode={selectionMode}
+              multiSelected={selectedThreadKeys.has(threadKey)}
+              onStartMultiSelect={startSelection}
+              onToggleMultiSelect={toggleSelection}
+              onNewThreadOnBranch={props.onNewThreadOnBranch}
+              thread={thread}
+              variant={item.item.variant}
+              outline={item.item.outline}
+              groupEnd={item.item.groupEnd}
+              groupActive={item.item.groupActive}
+              canGroupThreads={rowPermissions.canGroupThreads}
+              threadGroups={listedThreadGroups}
+              hasQueuedMessages={item.hasQueuedMessages}
+              snoozed={item.item.snoozed}
+              pinned={item.item.pinned}
+              wokeAt={item.item.wokeAt}
+              snoozePresetMinute={item.snoozePresetMinute}
+              resolvedSnoozePresets={
+                item.snoozePresetMinute === undefined
+                  ? undefined
+                  : resolvedSnoozePresets.get(thread.environmentId)
+              }
+              snoozeWakeLabelText={item.snoozeWakeLabelText}
+              timeLabel={item.timeLabel}
+              project={projectByKey.get(scopeKey) ?? null}
+              projectIconFallbacks={projectIconFallbacksByKey.get(scopeKey)}
+              providerInstance={resolveProviderInstance(thread)}
+              providers={providersByEnvironmentId.get(thread.environmentId)}
+              environmentLabel={
+                environmentLabelsById.size > 1
+                  ? (environmentLabelsById.get(thread.environmentId) ?? null)
+                  : null
+              }
+              environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
+              searchMatch={
+                // Only rows listed for their messages show one and open at it.
+                contentOnlyThreadKeys.has(
+                  threadSearchMatchKey({
+                    environmentId: thread.environmentId,
+                    threadId: thread.id,
+                  }),
+                )
+                  ? threadSearchMatchByKey.get(
+                      threadSearchMatchKey({
+                        environmentId: thread.environmentId,
+                        threadId: thread.id,
+                      }),
+                    )
+                  : undefined
+              }
+              searchQuery={threadSearch.query}
+              pane="sidebar"
+              selected={
+                !activeNewTask &&
+                scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey
+              }
+              fullSwipeWidth={props.width - 20}
+              onSelectThread={handleSelectThread}
+              onOpenThreadPullRequests={handleOpenThreadPullRequests}
+              onDeleteThread={confirmDeleteThread}
+              onArchiveThread={archiveThread}
+              onRenameThread={renameThread}
+              onRegenerateThreadTitle={regenerateThreadTitle}
+              titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
+              canOperateThread={rowPermissions.canOperateThread}
+              triageOnly={rowPermissions.triageOnly}
+              canShareWithGuest={rowPermissions.canShareWithGuest}
+              canMoveThreads={rowPermissions.canMoveThreads}
+              settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
+              onSettleThread={settleThread}
+              snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
+              snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
+              pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
+              autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
+              reorderSupported={item.reorderSupported}
+              canMoveUp={item.canMoveUp}
+              canMoveDown={item.canMoveDown}
+              onSnoozeThread={snoozeThread}
+              onUnsnoozeThread={unsnoozeThread}
+              onUnsettleThread={unsettleThread}
+              onPinThread={pinThread}
+              onUnpinThread={unpinThread}
+              onSetThreadAutoSettle={setThreadAutoSettle}
+              onMoveThread={moveThread}
+              onSwipeableClose={handleSwipeableClose}
+              onSwipeableWillOpen={handleSwipeableWillOpen}
+              simultaneousSwipeGesture={sidebarScrollGesture}
+            />
+          </ThreadListV2ProjectFolderEdge>
         );
       }
       case "v2-group":

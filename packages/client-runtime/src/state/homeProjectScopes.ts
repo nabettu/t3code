@@ -218,6 +218,7 @@ export function toProjectFolderGroups(
     key: scope.key,
     memberProjectRefs: scope.projectRefs,
     keepEmpty: filterActive || (scope.pinned && !scope.archived),
+    pinned: scope.pinned,
   }));
 }
 

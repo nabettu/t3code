@@ -506,6 +506,7 @@ export interface ThreadListV2ProjectFolders {
     readonly key: string;
     readonly memberProjectRefs: ReadonlyArray<ScopedProjectRef>;
     readonly keepEmpty?: boolean;
+    readonly pinned?: boolean;
   }>;
   readonly collapsedKeys: ReadonlySet<string>;
   readonly showAllKeys: ReadonlySet<string>;
@@ -519,6 +520,8 @@ export interface ThreadListV2ProjectFolder {
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
   readonly canShowLess: boolean;
+  /** Listed below the rest because all its threads work. */
+  readonly sunk: boolean;
 }
 
 export function resolveProjectFolderDot(
@@ -539,12 +542,16 @@ export function resolveProjectFolderDot(
   return hasFailed ? "failed" : hasWorking ? "working" : hasUnread ? "unread" : null;
 }
 
-/** Group active threads into boring-mode project folders and slice each folder's preview. */
+/**
+ * Group active threads into boring-mode project folders and slice each folder's preview. With
+ * `isWorking`, unpinned folders whose threads all work go below the rest.
+ */
 export function buildProjectFolderSections(input: {
   readonly projectFolders: ThreadListV2ProjectFolders;
   readonly activeThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly startIndex: number;
   readonly selectedThreadKey: string | null;
+  readonly isWorking?: ((thread: EnvironmentThreadShell) => boolean) | undefined;
 }): {
   readonly folders: ThreadListV2ProjectFolder[];
   readonly visibleThreads: EnvironmentThreadShell[];
@@ -563,10 +570,18 @@ export function buildProjectFolderSections(input: {
   }
   const folders: ThreadListV2ProjectFolder[] = [];
   const visibleThreads: EnvironmentThreadShell[] = [];
-  for (let index = 0; index < groups.length; index += 1) {
-    const group = groups[index]!;
+  const { isWorking } = input;
+  const listed = groups.flatMap((group, index) => {
     const threads = buckets[index]!;
-    if (threads.length === 0 && !group.keepEmpty) continue;
+    if (threads.length === 0 && !group.keepEmpty) return [];
+    const sunk =
+      isWorking !== undefined && !group.pinned && threads.length > 0 && threads.every(isWorking);
+    return [{ group, threads, sunk }];
+  });
+  for (const { group, threads, sunk } of [
+    ...listed.filter((folder) => !folder.sunk),
+    ...listed.filter((folder) => folder.sunk),
+  ]) {
     const collapsed = collapsedKeys.has(group.key);
     const showAll = !collapsed && showAllKeys.has(group.key);
     const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
@@ -587,6 +602,7 @@ export function buildProjectFolderSections(input: {
       hiddenCount: hiddenThreads.length,
       dot: resolveProjectFolderDot(hiddenThreads),
       canShowLess: showAll && hidden.length > 0,
+      sunk,
     });
     visibleThreads.push(...shown);
   }
@@ -794,6 +810,7 @@ export interface ThreadListV2ProjectFolderListItem {
   readonly collapsed: boolean;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
+  readonly sunk: boolean;
   readonly disabled: boolean;
 }
 
@@ -830,6 +847,7 @@ export function spliceProjectFolderListItems<Item>(
       collapsed: folder.collapsed,
       hiddenCount: folder.hiddenCount,
       dot: folder.dot,
+      sunk: folder.sunk,
       disabled: shelfDisabled,
     });
     out.push(...threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount));
@@ -857,6 +875,7 @@ export function projectFolderListItemsAreEqual(
       prev.collapsed === item.collapsed &&
       prev.hiddenCount === item.hiddenCount &&
       prev.dot === item.dot &&
+      prev.sunk === item.sunk &&
       prev.disabled === item.disabled
     );
   }
