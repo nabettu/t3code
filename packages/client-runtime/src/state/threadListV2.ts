@@ -810,7 +810,6 @@ export interface ThreadListV2ProjectFolderListItem {
   readonly collapsed: boolean;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
-  readonly sunk: boolean;
   readonly disabled: boolean;
 }
 
@@ -847,7 +846,6 @@ export function spliceProjectFolderListItems<Item>(
       collapsed: folder.collapsed,
       hiddenCount: folder.hiddenCount,
       dot: folder.dot,
-      sunk: folder.sunk,
       disabled: shelfDisabled,
     });
     out.push(...threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount));
@@ -875,7 +873,6 @@ export function projectFolderListItemsAreEqual(
       prev.collapsed === item.collapsed &&
       prev.hiddenCount === item.hiddenCount &&
       prev.dot === item.dot &&
-      prev.sunk === item.sunk &&
       prev.disabled === item.disabled
     );
   }

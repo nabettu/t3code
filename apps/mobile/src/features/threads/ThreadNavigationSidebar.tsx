@@ -739,7 +739,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
-            onToggle={toggleWorkingShelf}
+            onToggle={item.overFolders ? undefined : toggleWorkingShelf}
             pane="sidebar"
           />
         );

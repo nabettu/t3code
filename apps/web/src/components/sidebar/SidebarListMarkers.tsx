@@ -110,6 +110,19 @@ export function SidebarDragBoundary(props: {
   );
 }
 
+/** Names the project folders whose threads all work, at the bottom of a boring sidebar. */
+export function SidebarWorkingFoldersHeading(props: { label: string; count: number }) {
+  return (
+    <li
+      data-testid="sidebar-working-folders-heading"
+      className="mx-0.5 mt-auto flex h-8 shrink-0 list-none items-center justify-between gap-2 px-2 text-xs font-medium text-sidebar-muted-foreground"
+    >
+      <span className="min-w-0 truncate">{props.label}</span>
+      <span className="font-normal tabular-nums">{props.count}</span>
+    </li>
+  );
+}
+
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;

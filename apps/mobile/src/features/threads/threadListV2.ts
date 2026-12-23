@@ -395,6 +395,8 @@ export interface ThreadListV2PendingListItem {
 export interface ThreadListV2WorkingShelfListItem {
   readonly type: "v2-working-shelf";
   readonly key: "v2-working-shelf";
+  /** A heading over the project folders whose threads all work. It does not collapse. */
+  readonly overFolders?: boolean;
   readonly count: number;
   readonly expanded: boolean;
   readonly disabled: boolean;
@@ -489,6 +491,7 @@ export function threadListV2ListItemsAreEqual(
     case "v2-working-shelf":
       return (
         previous.type === "v2-working-shelf" &&
+        previous.overFolders === item.overFolders &&
         previous.count === item.count &&
         previous.expanded === item.expanded &&
         previous.disabled === item.disabled
@@ -647,6 +650,20 @@ export function buildThreadListV2ListItems(input: {
         ]
       : section(0, activeEnd, ["pinned", "active"])),
   ];
+  const sunkFolders = folders?.filter((folder) => folder.sunk) ?? [];
+  if (sunkFolders.length > 0) {
+    const firstSunk = result.findIndex(
+      (entry) => entry.type === "v2-project-folder" && entry.folderKey === sunkFolders[0]!.key,
+    );
+    result.splice(firstSunk, 0, {
+      type: "v2-working-shelf",
+      key: "v2-working-shelf",
+      overFolders: true,
+      count: sunkFolders.reduce((sum, folder) => sum + folder.rowCount + folder.hiddenCount, 0),
+      expanded: true,
+      disabled: false,
+    });
+  }
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
     result.push({
       type: "v2-working-shelf",

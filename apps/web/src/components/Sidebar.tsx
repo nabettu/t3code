@@ -303,6 +303,7 @@ import { SidebarProjectColorBar } from "./sidebar/SidebarProjectColorBar";
 import {
   SidebarDragBoundary,
   SidebarSectionHeader,
+  SidebarWorkingFoldersHeading,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
 
@@ -2342,7 +2343,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     });
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
-  const firstSunkFolder = projectFolders?.find((folder) => folder.sunk);
+  const sunkFolders = projectFolders?.filter((folder) => folder.sunk) ?? [];
+  const firstSunkFolder = sunkFolders[0];
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
   const canShowEmptyState =
     !isSearchingThreads &&
@@ -4068,10 +4070,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         for (const folder of projectFolders) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
                           const showMore = !folder.collapsed && folder.hiddenThreads.length > 0;
-                          // Takes the free space, so sunk folders sit on the shelves below.
                           if (folder === firstSunkFolder) {
                             items.push(
-                              <li key="sunk-folders" aria-hidden className="mt-auto list-none" />,
+                              <SidebarWorkingFoldersHeading
+                                key="working-folders-heading"
+                                label={gt({ context: "sidebar section" })`Working`}
+                                count={sunkFolders.reduce(
+                                  (sum, { threads, hiddenThreads }) =>
+                                    sum + threads.length + hiddenThreads.length,
+                                  0,
+                                )}
+                              />,
                             );
                           }
                           items.push(

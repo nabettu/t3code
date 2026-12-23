@@ -1329,7 +1329,7 @@ describe("Working section beta", () => {
     expect(off.workingCount).toBe(0);
   });
 
-  it("sinks project folders whose threads all work below the rest", () => {
+  it("sinks project folders whose threads all work under a Working heading below the rest", () => {
     const inProject = (id: string, project: string, working: boolean) =>
       makeThread({
         id: ThreadId.make(id),
@@ -1346,6 +1346,7 @@ describe("Working section beta", () => {
     const layout = build({
       threads: [
         inProject("busy-1", "busy", true),
+        inProject("busy-2", "busy", true),
         inProject("mixed-1", "mixed", true),
         inProject("mixed-2", "mixed", false),
         inProject("pinned-1", "pinned", true),
@@ -1359,13 +1360,14 @@ describe("Working section beta", () => {
     });
     const rows = buildThreadListV2ListItems({ ...layout, pendingTasks: [], snoozeLabelNow: NOW });
     expect(
-      rows.flatMap((row) => (row.type === "v2-project-folder" ? [[row.folderKey, row.sunk]] : [])),
-    ).toEqual([
-      ["empty", false],
-      ["mixed", false],
-      ["pinned", false],
-      ["busy", true],
-    ]);
+      rows.flatMap((row) =>
+        row.type === "v2-project-folder"
+          ? [row.folderKey]
+          : row.type === "v2-working-shelf"
+            ? [`Working ${row.count}`]
+            : [],
+      ),
+    ).toEqual(["empty", "mixed", "pinned", "Working 2", "busy"]);
     // A folder row keeps its time beside the title while its status shows on the next line.
     expect(
       rows.flatMap((row) => (row.type === "v2-thread" && row.timeLabel === "" ? [row.key] : [])),

@@ -747,7 +747,7 @@ export function HomeScreen(props: HomeScreenProps) {
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
-          onToggle={toggleWorkingShelf}
+          onToggle={item.overFolders ? undefined : toggleWorkingShelf}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );

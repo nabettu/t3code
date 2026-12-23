@@ -450,7 +450,8 @@ type ThreadListV2ShelfHeaderProps = {
   readonly count: number;
   readonly disabled?: boolean;
   readonly expanded: boolean;
-  readonly onToggle: () => void;
+  /** Without it, the header only names its section. */
+  readonly onToggle?: (() => void) | undefined;
   readonly pane?: "screen" | "sidebar";
 };
 
@@ -507,15 +508,16 @@ function ThreadListV2ShelfHeader(
   const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   return (
     <Pressable
-      accessibilityHint={m(props.expanded ? copy.collapse : copy.expand)}
+      accessibilityHint={
+        props.onToggle ? m(props.expanded ? copy.collapse : copy.expand) : undefined
+      }
       accessibilityLabel={m(copy.count({ count: props.count }))}
-      accessibilityRole="button"
-      accessibilityState={{
-        disabled: props.disabled,
-        expanded: props.expanded,
-      }}
+      accessibilityRole={props.onToggle ? "button" : "header"}
+      accessibilityState={
+        props.onToggle ? { disabled: props.disabled, expanded: props.expanded } : undefined
+      }
       className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
-      disabled={props.disabled}
+      disabled={props.disabled || !props.onToggle}
       onPress={props.onToggle}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -526,15 +528,17 @@ function ThreadListV2ShelfHeader(
         {m(copy.label)}
       </Text>
       <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>{props.count}</Text>
-      <SymbolView
-        name="chevron.down"
-        size={12}
-        tintColorClassName={
-          sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
-        }
-        type="monochrome"
-        style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
-      />
+      {props.onToggle ? (
+        <SymbolView
+          name="chevron.down"
+          size={12}
+          tintColorClassName={
+            sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+          }
+          type="monochrome"
+          style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
+        />
+      ) : null}
     </Pressable>
   );
 }
