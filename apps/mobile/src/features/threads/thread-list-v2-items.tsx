@@ -450,8 +450,7 @@ type ThreadListV2ShelfHeaderProps = {
   readonly count: number;
   readonly disabled?: boolean;
   readonly expanded: boolean;
-  /** Without it, the header only names its section. */
-  readonly onToggle?: (() => void) | undefined;
+  readonly onToggle: () => void;
   readonly pane?: "screen" | "sidebar";
 };
 
@@ -508,16 +507,15 @@ function ThreadListV2ShelfHeader(
   const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
   return (
     <Pressable
-      accessibilityHint={
-        props.onToggle ? m(props.expanded ? copy.collapse : copy.expand) : undefined
-      }
+      accessibilityHint={m(props.expanded ? copy.collapse : copy.expand)}
       accessibilityLabel={m(copy.count({ count: props.count }))}
-      accessibilityRole={props.onToggle ? "button" : "header"}
-      accessibilityState={
-        props.onToggle ? { disabled: props.disabled, expanded: props.expanded } : undefined
-      }
+      accessibilityRole="button"
+      accessibilityState={{
+        disabled: props.disabled,
+        expanded: props.expanded,
+      }}
       className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
-      disabled={props.disabled || !props.onToggle}
+      disabled={props.disabled}
       onPress={props.onToggle}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -528,20 +526,52 @@ function ThreadListV2ShelfHeader(
         {m(copy.label)}
       </Text>
       <Text className={cn("shrink-0 text-xs tabular-nums", textToneClassName)}>{props.count}</Text>
-      {props.onToggle ? (
-        <SymbolView
-          name="chevron.down"
-          size={12}
-          tintColorClassName={
-            sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
-          }
-          type="monochrome"
-          style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
-        />
-      ) : null}
+      <SymbolView
+        name="chevron.down"
+        size={12}
+        tintColorClassName={
+          sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
+        }
+        type="monochrome"
+        style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
+      />
     </Pressable>
   );
 }
+
+/** Names the project folders whose threads all work. */
+export const ThreadListV2WorkingFoldersHeading = memo(
+  function ThreadListV2WorkingFoldersHeading(props: {
+    readonly count: number;
+    readonly pane?: "screen" | "sidebar";
+  }) {
+    const m = useMessages();
+    const copy = SHELF_COPY.working;
+    const textClassName = "text-xs text-adaptive-sky-600-400";
+    return (
+      <View
+        accessible
+        accessibilityLabel={m(copy.count({ count: props.count }))}
+        accessibilityRole="header"
+        className={cn("pt-3", props.pane === "sidebar" ? "px-1" : "px-3")}
+      >
+        <View className="min-h-8 flex-row items-center gap-1.5 border-t border-sky-500/40 px-2">
+          <SymbolView
+            name="circle.dashed"
+            size={13}
+            tintColorClassName="accent-adaptive-sky-600-400"
+            type="monochrome"
+            weight="semibold"
+          />
+          <Text className={cn("min-w-0 flex-1 font-t3-medium", textClassName)} numberOfLines={1}>
+            {m(copy.label)}
+          </Text>
+          <Text className={cn("shrink-0 tabular-nums", textClassName)}>{props.count}</Text>
+        </View>
+      </View>
+    );
+  },
+);
 
 export const ThreadListV2WorkingShelfHeader = memo(function ThreadListV2WorkingShelfHeader(
   props: ThreadListV2ShelfHeaderProps,

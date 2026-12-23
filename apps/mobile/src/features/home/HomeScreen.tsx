@@ -92,6 +92,7 @@ import {
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
   ThreadListV2SnoozedShelfHeader,
+  ThreadListV2WorkingFoldersHeading,
   ThreadListV2WorkingShelfHeader,
 } from "../threads/thread-list-v2-items";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
@@ -742,12 +743,17 @@ export function HomeScreen(props: HomeScreenProps) {
       });
     }
     if (item.type === "v2-working-shelf") {
-      return (
+      return item.overFolders ? (
+        <ThreadListV2WorkingFoldersHeading
+          count={item.count}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+        />
+      ) : (
         <ThreadListV2WorkingShelfHeader
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
-          onToggle={item.overFolders ? undefined : toggleWorkingShelf}
+          onToggle={toggleWorkingShelf}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );

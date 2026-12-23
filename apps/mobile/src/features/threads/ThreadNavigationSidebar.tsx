@@ -93,6 +93,7 @@ import {
   ThreadListV2SettledShelfHeader,
   ThreadListV2ShowMoreRow,
   ThreadListV2SnoozedShelfHeader,
+  ThreadListV2WorkingFoldersHeading,
   ThreadListV2WorkingShelfHeader,
 } from "./thread-list-v2-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
@@ -734,12 +735,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           pane: "sidebar",
         });
       case "v2-working-shelf":
-        return (
+        return item.overFolders ? (
+          <ThreadListV2WorkingFoldersHeading count={item.count} pane={"sidebar"} />
+        ) : (
           <ThreadListV2WorkingShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
-            onToggle={item.overFolders ? undefined : toggleWorkingShelf}
+            onToggle={toggleWorkingShelf}
             pane="sidebar"
           />
         );

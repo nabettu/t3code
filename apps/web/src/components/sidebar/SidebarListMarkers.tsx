@@ -1,3 +1,4 @@
+import { CircleDashedIcon } from "lucide-react";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -115,10 +116,13 @@ export function SidebarWorkingFoldersHeading(props: { label: string; count: numb
   return (
     <li
       data-testid="sidebar-working-folders-heading"
-      className="mx-0.5 mt-auto flex h-8 shrink-0 list-none items-center justify-between gap-2 px-2 text-xs font-medium text-sidebar-muted-foreground"
+      className="mx-0.5 mt-auto shrink-0 list-none pt-3"
     >
-      <span className="min-w-0 truncate">{props.label}</span>
-      <span className="font-normal tabular-nums">{props.count}</span>
+      <div className="flex h-8 items-center gap-2 border-t border-info-foreground/40 px-2 text-xs font-medium text-info-foreground">
+        <CircleDashedIcon aria-hidden className="size-3 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{props.label}</span>
+        <span className="font-normal tabular-nums">{props.count}</span>
+      </div>
     </li>
   );
 }
